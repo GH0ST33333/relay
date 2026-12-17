@@ -1,0 +1,83 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Relay · Call coaching</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f8fb;color:#202339;font:14px Arial,sans-serif}header,nav,.row,.brand,.tabs{display:flex;align-items:center;gap:14px}header{background:white;border-bottom:1px solid #e6e7ee}nav,main{width:min(1120px,92%);margin:auto}nav{height:76px}.brand{font-size:24px;font-weight:750;letter-spacing:-1px;gap:9px;margin-right:36px}.logo,.avatar{display:grid;place-items:center;width:37px;height:37px;border-radius:12px;background:#6247ed;color:white}.avatar{border-radius:50%;background:#ebe8ff;color:#5943c3;font-weight:bold;flex-shrink:0}button,input,textarea{font:inherit;color:inherit;border:1px solid #dedfe9;background:white;border-radius:10px;padding:12px 16px}button{cursor:pointer;font-weight:600}button:hover{filter:brightness(.95)}nav button,.tabs button,.link{border:none;background:none;color:#686c81;padding:11px}.active{color:#6043de;background:#f1efff}.push{margin-left:auto}.primary{background:#6146e9;color:white;border:0;padding:14px 20px}main{padding:38px 0}h1,h2,h3,p{margin:0}h1{font-size:32px;letter-spacing:-1px}h2{font-size:19px;letter-spacing:-.4px}h3{font-size:15px}p,small{color:#70748a;line-height:1.6}p{margin-top:6px}small{font-size:12px}.grid{display:grid;grid-template-columns:2.05fr 1fr;gap:22px;margin-top:24px}section,.hero{border:1px solid #e4e5ed;background:white;border-radius:18px;overflow:hidden}.pad{padding:24px}.hero{position:relative;background:linear-gradient(112deg,#251e57,#5037b8 70%,#7553eb);color:white;padding:30px 32px;margin-top:26px}.hero p{color:#dfdcff;max-width:55%}.hero h2{font-size:25px;margin:14px 0 8px}.hero svg{position:absolute;right:0;top:0;height:100%;width:42%}.tag{font-size:11px;font-weight:bold;letter-spacing:1.5px;color:#6753d9}.hero .tag{color:#d1c9ff}.call{width:100%;text-align:left;border:0;border-radius:0;border-top:1px solid #eeeef4;padding:19px 24px;font-weight:400}.call b{display:block;margin-bottom:4px}.score{background:#e1f7ee;color:#147858;font-weight:bold;border-radius:8px;padding:7px 10px}.amber{color:#a86613;background:#fff2da}.track{height:7px;background:#efeff6;border-radius:7px;margin-top:10px;overflow:hidden}.track div{background:#8066ed;height:100%;border-radius:7px}.metric{margin:23px 0}.star{color:#db9400}dialog{padding:26px;border:0;border-radius:20px;width:min(630px,95%);color:inherit;max-height:90vh}dialog::backdrop{background:#17133166}input,textarea{width:100%;margin:9px 0 16px}textarea{resize:vertical;line-height:1.5}label{font-weight:bold;display:block;margin-top:16px}input[type=file]{padding:24px 12px;background:#f7f6ff;border:1px dashed #988beb}.entry{padding:16px 0;border-bottom:1px solid #eee;white-space:pre-wrap;overflow-wrap:anywhere}.tabs{gap:3px;margin-top:18px;flex-wrap:wrap}.danger{color:#ba3845}#status{white-space:pre-wrap}.call span:nth-child(2){min-width:0;overflow-wrap:anywhere}.search{width:42%;margin:0;padding:10px}.row{flex-wrap:wrap}.call{flex-wrap:nowrap}
+@media(max-width:760px){.grid{grid-template-columns:1fr}nav{flex-wrap:wrap;height:auto;padding:12px 0;gap:3px}.brand{width:100%;margin:0}nav button{font-size:12px;padding:9px}.hero svg{opacity:.23}.hero p{max-width:100%}.hero>*{position:relative}.pad,.call,.hero{padding:18px}main{padding-top:22px}.call{gap:9px}h1{font-size:27px}}
+select{font:inherit;padding:10px;max-width:100%}a{color:#5943c3}button:disabled{opacity:.6}body{font-family:system-ui,sans-serif}input,textarea{font-size:16px}h2,.metric{overflow-wrap:anywhere} @media(max-width:520px){nav button{font-size:11px;padding:7px} .call{font-size:12px}.score{white-space:nowrap}} </style>
+<header><nav><div class=brand><span class=logo><svg width="26" height="26" stroke="white" stroke-width="3" stroke-linecap="round"><path d="M3 11v4M8 6v14M13 3v20M18 8v10M23 11v4"/></svg></span>Relay</div><button onclick="page(0)">Overview</button><button onclick="page(1)">Best calls</button><button onclick="rubric()">Quality sheet</button><button class=push onclick="settings()">Workspace</button></nav></header>
+<main></main><dialog><div id=body></div></dialog>
+<script>
+const $=s=>document.querySelector(s), d=$('dialog'), esc=x=>String(x??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+let view=0, busy=false, criteria=null||['Discovery','Value alignment','Objection handling','Next steps']
+function sample(name,when,goal,profile,question,next,values,best=false){
+return {name,when,best,summary:profile+' '+goal,profile,goal,question,next,win:'You connected the course format to the learner’s schedule.',improve:'Check what might prevent them from starting. Try asking “What else would you need to feel ready?”',practice:'Ask about constraints before recommending a plan.',scores:values.map((score,i)=>({metric:['Discovery','Value alignment','Objection handling','Next steps'][i],score,evidence:['Asked about career plans and current work.','Matched the format to availability.','Discussed concerns but could check for remaining doubts.','Agreed on a follow-up.'][i]})),demo:true}}
+let demos=[sample('Ananya Sharma','Today · 10:30 AM','Wants to move into analytics within six months.','Works in operations and has weekends free.','Are projects reviewed individually? Is EMI available?','Send project examples and payment options by Friday.',[90,94,72,88]),sample('Rohan Mehta','Yesterday · 4:15 PM','Wants to lead a product team.','Software engineer with four years of experience.','Can I join evening sessions?','Share the cohort calendar and call on Monday.',[98,96,86,96],true),sample('Priya Nair','Yesterday · 11:20 AM','Wants a portfolio for design interviews.','Recent graduate working part time.','What placement support is included?','Email the placement guide.',[80,86,62,76]),sample('Kabir Singh','Monday · 2:00 PM','Plans to automate reports.','Finance associate studying after work.','Is Python required?','Send a beginner assessment tomorrow.',[96,94,82,92],true)]
+let calls=[], data=()=>calls.length?calls:demos
+
+const avg=a=>Math.round(a.reduce((s,v)=>s+v,0)/a.length),score=c=>avg(c.scores.map(x=>x.score))
+function page(v=view){
+view=v;document.querySelectorAll('nav button').forEach((b,i)=>b.className=i===3?'push':i===v?'active':'')
+let list=data().filter(c=>!v||c.best),groups={}
+for(let c of list.slice(0,10))for(let x of c.scores)(groups['#'+x.metric]??=[]).push(x.score)
+let stats=Object.entries(groups).map(([m,a])=>[m.slice(1),avg(a)]).sort((a,b)=>a[1]-b[1]),weak=stats[0]?.[0],focus=list.slice(0,10).find(c=>c.scores.some(x=>x.metric===weak&&x.score===Math.min(...groups['#'+weak])))
+$('main').innerHTML=`<div class=row><div><h1>${v?'Best calls':'Call overview'}</h1><p>${v?'Star strong calls to guide future reviews.':'Review your conversations and plan your next call.'}</p></div><button class="primary push" onclick="upload()">${privateMode?'＋ Upload call':'Open private workspace ↗'}</button></div>
+<div class=hero><svg viewBox="0 0 460 180" preserveAspectRatio="none">${Array.from({length:92},(_,i)=>{let h=5+Math.sin(i*.146)**2*(16+64*Math.sin(i*.037)**2)*(.45+.55*Math.sin(i*17)**2);return '<rect x="'+i*5+'" y="'+(90-h)+'" width="3" height="'+2*h+'" rx="2" fill="white" opacity="'+(.18+.65*i/92)+'"/>'}).join('')}</svg><div class=tag>✧ &nbsp; ${v?'REFERENCE LIBRARY':'TODAY’S FOCUS'} ${calls.length?'':' · SAMPLE DATA'}</div><h2>${v?list.length+' starred calls':esc(weak||'Start a review')}</h2><p>${v?'Future reviews reference up to three recent starred calls.':esc(focus?.practice)}</p></div>
+<div class=grid><section><div class="row pad"><h2>${v?'Starred':'Recent'} calls</h2><input class="search push" placeholder="Search calls" aria-label="Search calls" oninput="rows(this.value)"></div><div id=rows></div></section><section class=pad><h2>Skill breakdown</h2><p>Average across ${Math.min(10,list.length)} recent calls</p>${bars(stats)}<small>Scores out of 100 · Equal weighting</small></section></div>`
+rows('')}
+function bars(stats){return stats.map(([m,s])=>`<div class=metric><div class=row>${esc(m)}<b class=push>${s}</b></div><div class=track><div style="width:${s}%"></div></div></div>`).join('')}
+function rows(q){$('#rows').innerHTML=data().map((c,i)=>view&&!c.best||!JSON.stringify(c).toLowerCase().includes(q.toLowerCase())?'':`<button class="row call" onclick="review(${i})"><span class=avatar style="filter:hue-rotate(${i*67}deg)">${esc(c.name.split(/ +/).slice(0,2).map(w=>w[0]).join('').toUpperCase())}</span><span><b>${esc(c.name)} ${c.best?'<span class=star>★</span>':''}</b><small>${esc(c.when)}</small></span><span class="push score ${score(c)<80?'amber':''}">${score(c)}/100</span> 〉</button>`).join('')||'<p class=pad>No calls found.</p>'}
+function modal(title,html){$('#body').innerHTML=`<div class=row><h2>${esc(title)}</h2><button class="link push" onclick="if(!busy)d.close()" aria-label="Close">✕</button></div>`+html;d.showModal();d.scrollTop=0}
+function review(i,t=0){let c=data()[i];modal(c.name,`<p>${esc(c.when)} · ${score(c)}/100 ${c.demo?'· Sample review':''}</p><div class=tabs>${['Learner notes','Coaching'].map((x,j)=>j===2&&c.demo?'':`<button class="${t===j?'active':''}" onclick="review(${i},${j})">${x}</button>`).join('')}</div>`+
+(t===2?'<div class=entry>'+esc(c.transcript)+'</div>':(t?[['What went well',c.win],['What to improve',c.improve],['Practice next',c.practice],...c.scores.map(x=>[x.metric+' · '+x.score+'/100',x.evidence])]:[['Call summary',c.summary],['Background',c.profile],['Goals & constraints',c.goal],['Learner questions',c.question],['Follow-up & commitments',c.next]]).map(([a,b])=>`<div class=entry><h3>${esc(a)}</h3><p>${esc(b)}</p></div>`).join(''))+`<br><div class=row><button onclick="change(${i},false)">${c.best?'★ Remove from best':'☆ Mark as best'}</button>${c.demo?'':`<button class="danger push" onclick="change(${i},true)">Delete</button>`}</div>`)}
+const privateMode=!!window.google?.script?.run
+const run=(method,...args)=>new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no)[method](...args))
+async function task(fn){
+ if(busy)return
+ busy=true
+ document.querySelectorAll('button').forEach(b=>b.disabled=true)
+ try{await fn()}catch(e){alert(e.message||String(e))}
+ finally{busy=false;document.querySelectorAll('button').forEach(b=>b.disabled=false)}
+}
+d.oncancel=e=>{if(busy)e.preventDefault()}
+function settings(){
+ if(privateMode)return modal('Private workspace','<p>History and criteria are saved in your private Google Sheet. Reload to see changes from another device. Gemini receives your audio or transcript, criteria and up to three starred coaching examples. Verify details before follow-up.</p>')
+ modal('Connect your private workspace',`<p>This public demo uses fictional calls. Paste your own Google Apps Script web app address once on this device. Never enter a key here.</p><label>Web app address<input id=url placeholder="https://script.google.com/macros/s/…/exec"></label><button class=primary onclick="connect()">Connect</button><p><a href="./setup.html" target="_blank" rel="noopener">First time? Open setup instructions</a></p>`)
+ $('#url').value=localStorage.relayLink||''
+}
+const valid=u=>/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u)
+function connect(){let u=$('#url').value.trim();if(!valid(u))return alert('Use the Google web app URL ending in /exec.');localStorage.relayLink=u;location.assign(u)}
+function rubric(){
+ modal('Quality sheet',`<p>${privateMode?'One criterion per line. Include what good performance sounds like. Changes apply to future calls.':'Demo criteria. Open your private workspace to edit them.'}</p><textarea rows=9 ${privateMode?'':'readonly'}>${esc(criteria.join('\n'))}</textarea>${privateMode?'<button class=primary onclick="update()">Save criteria</button>':''}`)
+}
+function update(){let a=[...new Set($('textarea').value.split('\n').map(x=>x.trim()).filter(Boolean))]
+ if(!a.length||a.length>20||a.join('').length>3000)return alert('Use 1–20 criteria within 3,000 characters.')
+ task(async()=>{await run('setCriteria',a);criteria=a;d.close()})}
+function change(i,del){
+ let c=data()[i]
+ if(del&&!confirm('Delete this saved review?'))return
+ task(async()=>{if(!c.demo)await run('modify',c.id,del,!c.best)
+ if(del){calls.splice(i,1);d.close()}else{c.best=!c.best;review(i)}page()})
+}
+function upload(){
+ if(!privateMode){if(valid(localStorage.relayLink))location.assign(localStorage.relayLink);else settings();return}
+ modal('Review a call',`<form><label>Learner alias<input id=alias required maxlength=70 placeholder="e.g. Lead 42"></label><label>CRM recording · up to 30 MB<input type=file id=file accept="audio/*,.m4a,.mp3,.wav,.aac,.ogg,.flac"></label>Or paste a redacted transcript<textarea rows=4 maxlength=90000></textarea><p>English, Hindi, Hinglish and Odia · Reports in English. Verify names, dates and mixed-language passages.</p><p>Google’s free Gemini service may use submissions for product improvement and human review. Use only approved, non-sensitive material. Remove identifying details first.</p><label><input style="width:auto" type=checkbox required> I’m allowed to send this material to Gemini.</label><br><button class=primary>Analyze call</button><p id=status role=status></p></form>`)
+ $('form').onsubmit=e=>{e.preventDefault();task(analyze)}
+}
+async function analyze(){
+ const f=$('#file').files[0],text=$('textarea').value.trim(),name=$('#alias').value.trim()
+ if(!name||!!f===!!text)throw Error('Enter an alias and choose either audio or text.')
+ if(f&&(!f.size||f.size>30000000))throw Error('Use a smaller recording or paste a transcript.')
+ let mime=f&&({m4a:'audio/mp4',mp3:'audio/mpeg',wav:'audio/wav',aac:'audio/aac',ogg:'audio/ogg',flac:'audio/flac',webm:'audio/webm'}[f.name.split('.').pop().toLowerCase()]||f.type)
+ let status=$('#status')
+ status.textContent='Preparing call…'
+ try{
+ let audio=f?await new Promise((ok,no)=>{let r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=()=>no(Error('Could not read recording.'));r.readAsDataURL(f)}):null
+ status.textContent='Sending to Gemini and saving your review. Keep this tab open…'
+ let result=await run('audit',{name,text,mime:mime||'',audio,criteria})
+ calls.unshift(result);page(0);review(0)
+ }finally{status.textContent=''}
+}
+if(privateMode){
+ $('main').textContent='Loading your private reviews…'
+ task(async()=>{let state=await run('loadReviews');calls=state.calls;criteria=state.criteria||criteria;page()})
+}else page()
+</script></html>
