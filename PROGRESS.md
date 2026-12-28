@@ -1,7 +1,7 @@
 # Relay progress
 
 **Phase 1 is built and waiting for review.** Nothing from Phase 2 is started.
-Work is on the local branch `claude/keen-hypatia-zin0si`. `main` and the live GitHub Pages site are unchanged.
+Work is on the branch `claude/keen-hypatia-zin0si`, which is also on GitHub. `main` and the live GitHub Pages site are unchanged.
 
 ## Run it
 
