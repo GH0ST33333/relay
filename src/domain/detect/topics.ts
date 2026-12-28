@@ -12,9 +12,9 @@ export const TOPICS = {
   family: "family|ghar|papa|mummy|wife|husband|parents|bhaiya|didi|परिवार|घर|पापा|मम्मी",
   documents: "documents?|marksheets?|aadhaa?r|certificate|migration|form|दस्तावेज",
   eligibility: "eligib\\w*|percentage|backlog|graduation|qualified|योग्यता",
-  course: "syllabus|subjects?|speciali[sz]ation|semesters?|course|कोर्स",
   career: "promotion|growth|appraisal|career|switch|job|company|प्रमोशन|करियर",
-  time: "time|shifts?|busy|rotate|weekends?|sunday|ghante|hours?|samay|समय|टाइम|शिफ्ट",
+  time: "time|shifts?|busy|rotate|rotating|weekends?|sunday|ghante|hours?|samay|समय|टाइम|शिफ्ट",
+  course: "syllabus|subjects?|speciali[sz]ation|semesters?|course|कोर्स",
 } as const
 export type Topic = keyof typeof TOPICS
 export const TOPIC_NAMES = Object.keys(TOPICS) as Topic[]

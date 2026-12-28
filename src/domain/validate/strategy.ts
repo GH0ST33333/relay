@@ -56,7 +56,8 @@ export function checkStrategy(body: StrategyBody, ctx: {
       report.reject(path, "forbidden_claim", "Claims to read lying or a personality type. Removed.")
       return []
     }
-    const evidence = rel.evidence(raw(h.evidence), `${path}.evidence`, "their_side")
+    const quoted = rel.evidence(raw(h.evidence), `${path}.evidence`, "their_side")
+    const evidence = h.kind === "fear" || h.kind === "constraint" || h.kind === "objection_next" ? rel.forWorry(h.statement, quoted, `${path}.evidence`) : quoted
     if (!evidence.length) {
       report.reject(path, "no_evidence", `The guess ${inQuotes(h.statement)} has no quote of theirs that could be found.`)
       return []

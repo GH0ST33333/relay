@@ -75,3 +75,47 @@ export const rating = (r: Run, id: string) => {
   return found
 }
 export const details = (lines: { detail: string }[]) => lines.map((l) => l.detail).join("\n")
+
+// ---------------------------------------------------------------- Across calls
+
+import type { Call, Learner, StrategistPlan } from "../../src/domain/types"
+import { projectLearner, type CallEvidence, type LearnerRecords } from "../../src/domain/learner/merge"
+import { talk } from "./helpers"
+
+export const NOTHING: LearnerRecords = { questions: [], promises: [], hypotheses: [] }
+
+export function callRecord(id: string, startedAt: string, more: Partial<Call> = {}): Call {
+  return {
+    id, learnerId: "lrn_1", kind: "call", direction: "outbound", startedAt, durationSec: 60, source: { type: "upload", fileName: null, fileHash: null, sizeBytes: null, mime: null }, purpose: null, purposeOverride: null,
+    status: "reviewed", latestReviewId: null, starred: false, myReflection: null, keepAudio: false, excludeFromStats: false, tags: [], latestTranscriptId: null, summary: null,
+    createdAt: startedAt, updatedAt: startedAt, schemaVersion: SCHEMA_VERSION, ...more,
+  }
+}
+
+export function planRecord(s: Sample, r: Run, contact: ContactState = OPEN): StrategistPlan {
+  const { plan, report } = strategy(s, r, contact)
+  return { ...plan, id: `pln_${s.id}`, callId: r.review.callId, learnerId: "lrn_1", promptVersion: "strategist.v3", packetId: "pkt_s", transcriptRevision: r.transcript.revision, validation: report.toReport(null), stale: false, model: null, createdAt: s.call.startedAt, updatedAt: s.call.startedAt, schemaVersion: SCHEMA_VERSION }
+}
+
+export const evidenceOf = (s: Sample, r: Run = run(s), withPlan = Boolean(s.strategy)): CallEvidence => ({ call: callRecord(r.review.callId, s.call.startedAt, { durationSec: s.call.durationSec }), review: r.review, transcript: r.transcript, plan: withPlan ? planRecord(s, r) : null })
+
+export const project = (calls: CallEvidence[], existing: LearnerRecords = NOTHING, now = "2026-12-20T10:00:00+05:30") => projectLearner("lrn_1", calls, existing, now)
+
+export function learnerRecord(more: Partial<Learner> = {}): Learner {
+  const at = "2026-12-01T10:00:00+05:30"
+  return {
+    id: "lrn_1", displayName: null, alias: "R-001", phoneIndex: null, phoneLast4: null, lsqLeadId: null, leadIndex: null, programmeInterest: [], universitiesDiscussed: [], stage: "unknown", stageSource: "me", tags: [],
+    contactState: OPEN, notes: "", linkedLearnerIds: [], hidden: [], dismissedCues: [], createdAt: at, updatedAt: at, schemaVersion: SCHEMA_VERSION, ...more,
+  }
+}
+
+/** A tiny call for testing one rule: lines in, and whatever review parts the test needs. */
+export function tiny(id: string, startedAt: string, lines: string[], review: Partial<Sample["review"]> = {}): Sample {
+  const who = { counsellor: "C", learner: "L", other: "O:parent", unknown: "U" } as const
+  return {
+    label: "SAMPLE", id, title: id, about: "Fictional.", call: { startedAt, durationSec: lines.length * 5, alias: "R-001", name: null }, limitations: [],
+    turns: talk(...lines).map((t, i) => [who[t.speaker], `00:${String(i * 5).padStart(2, "0")}`, `00:${String(i * 5 + 4).padStart(2, "0")}`, t.text]),
+    review: { purpose: "follow_up", goal: null, ratings: {}, flags: [], learner: { motive: null, fear: null, stage: "unknown", style: null }, questions: [], promises: [], coaching: { keep: [], fix: [], practise: null, thirty: ["", "", null] }, ...review },
+    strategy: null,
+  }
+}

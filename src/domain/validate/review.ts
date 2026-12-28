@@ -290,14 +290,15 @@ export const forbiddenClaim = (text: string) => has(FORBIDDEN_CLAIM, text)
 
 function checkSnapshot(source: ReviewSource, rel: Relations, report: Reporter): LearnerSnapshot {
   const s = source.learner
-  const hunch = (raw: RawHunch | null, path: string): Hunch | null => {
+  const hunch = (raw: RawHunch | null, path: string, worry = false): Hunch | null => {
     if (!raw) return null
     if (forbiddenClaim(raw.statement)) {
       report.reject(path, "forbidden_claim", "Claims to read lying or a personality type. Removed.")
       return null
     }
-    const evidence = rel.evidence(raw.evidence, `${path}.evidence`, "their_side")
-    if (!evidence.length) report.reject(path, "no_evidence", `${inQuotes(raw.statement)} has no quote from them that could be found.`)
+    const quoted = rel.evidence(raw.evidence, `${path}.evidence`, "their_side")
+    const evidence = worry ? rel.forWorry(raw.statement, quoted, `${path}.evidence`) : quoted
+    if (!quoted.length) report.reject(path, "no_evidence", `${inQuotes(raw.statement)} has no quote from them that could be found.`)
     return evidence.length ? { statement: raw.statement, evidence, confidence: raw.confidence } : null
   }
   const backed = <T extends { evidence: { turnId: string; quote: string }[] }>(list: readonly T[], path: string) =>
@@ -331,7 +332,7 @@ function checkSnapshot(source: ReviewSource, rel: Relations, report: Reporter): 
   })
   return {
     primaryMotive: hunch(s.primaryMotive, "learner.primaryMotive"),
-    hiddenFear: hunch(s.hiddenFear, "learner.hiddenFear"),
+    hiddenFear: hunch(s.hiddenFear, "learner.hiddenFear", true),
     decisionMakers: backed(s.decisionMakers, "learner.decisionMakers"),
     constraints: backed(s.constraints, "learner.constraints"),
     awarenessStage: s.awarenessStage,

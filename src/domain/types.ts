@@ -53,6 +53,8 @@ export type Learner = Stamped & {
   linkedLearnerIds: string[]
   /** added: names and addresses I marked, to hide in any text sent to Gemini (§6.5). */
   hidden: { text: string; as: "LEARNER" | "ADDRESS" }[]
+  /** added: contact cues I looked at and rejected, as "callId:turnId", so they aren't proposed again. */
+  dismissedCues: string[]
 }
 
 // ---------------------------------------------------------------- 5.2 Call
@@ -406,6 +408,8 @@ export type Question = Stamped & {
   myOverride: QuestionStatus | null
   /** added: the learner's own words, for the brief. */
   quote: string
+  /** added: I said this is the same question as another one (§10.2, "ask me"). */
+  mergedInto: string | null
 }
 
 export type PromiseState = "proposed" | "agreed" | "done" | "cancelled" | "overdue" | "unknown"
@@ -424,6 +428,8 @@ export type PromiseRecord = Stamped & {
   /** added: my own change of state wins over anything a later call implies. */
   myState: "done" | "cancelled" | "agreed" | null
   quote: string
+  /** added: "request" when the other side asked and nobody clearly agreed. */
+  basis: "promise" | "request"
 }
 
 // ---------------------------------------------------------------- 5.7 Meetings

@@ -1,5 +1,6 @@
 /** §7.1 checks 3 and 4: does the turn exist, are the words in it, and did the right person say them, in the right order? */
 import type { Evidence, EvidenceRole, RawEvidence, Turn } from "../types"
+import { dismissedTopics, mainTopic } from "../detect/topics"
 import { locateQuote } from "./quotes"
 import { inQuotes, type Reporter } from "./report"
 
@@ -62,6 +63,20 @@ export class Relations {
     return list.filter((e) => {
       if (this.at(e.turnId) > afterIndex) return true
       this.report.reject(path, "wrong_order", `Gives ${e.turnId} as ${what}, but it comes before that.`)
+      return false
+    })
+  }
+
+  /**
+   * For a guess about a worry. "EMI ka issue" is a real quote from "EMI ka issue nahi hai", and it means the opposite, so
+   * the whole line decides, not the part that was quoted.
+   */
+  forWorry(statement: string, list: readonly Evidence[], path: string): Evidence[] {
+    const topic = mainTopic(statement)
+    return list.filter((e) => {
+      const line = this.turn(e.turnId)?.text ?? ""
+      if (topic === null || !dismissedTopics(line).includes(topic)) return true
+      this.report.reject(path, "says_the_opposite", `Uses ${e.turnId} to support ${inQuotes(statement)}, but the whole line says the opposite: ${inQuotes(line)}.`)
       return false
     })
   }
