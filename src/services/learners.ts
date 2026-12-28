@@ -7,7 +7,6 @@ import { contactProposals, type ContactProposal } from "../domain/detect/detecto
 import { normalisePhone } from "../domain/filename"
 import { aliasFor } from "../domain/ids"
 import { fail, ok, type Result } from "../domain/result"
-import { changedTurns } from "../domain/review"
 import { promiseStateNow } from "../domain/state"
 import { standingStrategy, type Strategy } from "../domain/strategy"
 import type {
@@ -15,6 +14,7 @@ import type {
 } from "../domain/types"
 import { del, put, type Op } from "../infra/db"
 import type { Ctx } from "./context"
+import { judgedRevision } from "./revisions"
 
 export const OPEN_CONTACT = (since: string): ContactState => ({ state: "open", channel: null, since, source: "me", resumeAt: null })
 
@@ -70,11 +70,7 @@ export async function evidenceFor(ctx: Ctx, learnerId: string, replace: readonly
 
 /** What stands of a strategy after every fix since it was written. */
 export async function strategyNow(ctx: Ctx, plan: StrategistPlan | null, transcript: Transcript): Promise<Strategy | null> {
-  if (!plan) return null
-  const from = (t: Transcript) => t.revision === plan.transcriptRevision && !changedTurns(plan, t).length
-  // Undoing an import can start the numbering again, so the lines it was written from have to match too.
-  const built = from(transcript) ? transcript : (await ctx.db.by<"transcripts", Transcript>("transcripts", "callId", plan.callId)).find(from) ?? null
-  return standingStrategy(plan, built, transcript)
+  return plan && standingStrategy(plan, await judgedRevision(ctx, plan, transcript, plan.transcriptRevision), transcript)
 }
 
 /** `plan` is the saved record, only for writing it back. Everything shown or built from it uses `strategy`. */

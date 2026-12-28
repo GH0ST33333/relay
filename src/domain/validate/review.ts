@@ -1,10 +1,11 @@
 /**
- * §7.1 checks 3 to 9 for a review. One pure function: Gemini's accepted answer + the current transcript + the rubric +
- * my earlier decisions → everything the review page shows. Correcting a word or a speaker just runs it again, so undoing
- * the correction brings back exactly what was there before.
+ * §7.1 checks 3 to 9 for a review. One pure function: Gemini's accepted answer + the transcript it judged + the transcript
+ * now + the rubric + my earlier decisions → everything the review page shows. Correcting a word or a speaker just runs it
+ * again. A small fix keeps every finding, in the corrected words; what a fix turned round goes, and undoing it brings that
+ * back exactly.
  */
 import type {
-  Coaching, CriterionRating, DecisiveMoment, DetectorCandidate, Evidence, FlagCode, FlagState, Hunch, IntegrityFlag, LearnerGoal, LearnerSnapshot,
+  Coaching, CriterionRating, DecisiveMoment, DetectorCandidate, Evidence, FlagCode, FlagDecision, FlagState, Hunch, IntegrityFlag, LearnerGoal, LearnerSnapshot,
   OpennessPoint, PromiseObservation, QuestionObservation, RawHunch, Review, ReviewSource, Rubric, TechniqueMoment, Transcript, Turn,
 } from "../types"
 import { isInstructionLike, isQuestion, possiblyUnanswered, runDetectors } from "../detect/detectors"
@@ -15,6 +16,7 @@ import { instalmentAmounts, statesTotal } from "../detect/money"
 import { resolveDue, TIME_WORDS } from "../detect/when"
 import { derivedId } from "../ids"
 import { checkClaims, factsSaid, type SaidFacts } from "./claims"
+import { sameClaim } from "./linefix"
 import { normaliseQuote, quoteInText } from "./quotes"
 import { Relations } from "./relations"
 import { inQuotes, Reporter } from "./report"
@@ -23,8 +25,10 @@ import { unsafeSuggestion } from "./suggestions"
 export type MyDecisions = {
   ratings: Pick<CriterionRating, "criterionId" | "myOverride">[]
   flags: IntegrityFlag[]
-  moments: Pick<TechniqueMoment, "id" | "myVerdict">[]
+  /** By moment, kept even while a correction hides the moment, so undoing it brings my verdict back too. */
+  moments: MomentVerdicts
 }
+export type MomentVerdicts = Record<string, NonNullable<TechniqueMoment["myVerdict"]>>
 
 export type DerivedReview = Pick<Review,
   "purpose" | "limitations" | "learnerGoal" | "ratings" | "moments" | "flags" | "learnerSnapshot" | "questions" | "promises" | "decisiveMoments" | "openness" | "coaching" | "detectorCandidates">
@@ -32,6 +36,8 @@ export type DerivedReview = Pick<Review,
 export type ReviewContext = {
   callId: string
   transcript: Pick<Transcript, "turns" | "notes">
+  /** The revision Gemini judged, before any corrections. */
+  judged: Pick<Transcript, "turns">
   rubric: Rubric
   learnerNames: readonly string[]
   callStartedAt: string | null
@@ -39,10 +45,11 @@ export type ReviewContext = {
   now: string
 }
 
-export function deriveReview(source: ReviewSource, ctx: ReviewContext): { review: DerivedReview; report: Reporter } {
+/** `outdated`: lines whose correction took something this review rested on. */
+export function deriveReview(source: ReviewSource, ctx: ReviewContext): { review: DerivedReview; report: Reporter; outdated: ReadonlySet<string> } {
   const report = new Reporter()
   const { turns } = ctx.transcript
-  const rel = new Relations(turns, report)
+  const rel = new Relations(turns, report, undefined, ctx.judged.turns)
   const said = factsSaid(turns.map((t) => t.text))
   const detectorCandidates = runDetectors({ turns, learnerNames: ctx.learnerNames })
   for (const section of source.unavailable) report.reject(section, "unavailable", `Gemini's "${section}" section couldn't be read, so it shows as unavailable.`)
@@ -74,7 +81,7 @@ export function deriveReview(source: ReviewSource, ctx: ReviewContext): { review
     coaching: checkCoaching(source, questions, rel, report, cleanLine),
     detectorCandidates,
   }
-  return { review, report }
+  return { review, report, outdated: rel.outdated }
 }
 
 // ---------------------------------------------------------------- Suggested lines
@@ -215,7 +222,7 @@ function checkMoments(source: ReviewSource, rel: Relations, report: Reporter, ct
     const landed = m.landed === true && (!response.length || onlyPolite) ? false : m.landed
     if (landed !== m.landed) report.fix(path, "not_landed", `A ${m.technique.replaceAll("_", " ")} moment was marked as landed, but ${response.length ? "the reply was only politeness" : "no reply was quoted"}.`)
     const id = derivedId("moment", ctx.callId, m.technique, ...move.map((e) => e.turnId))
-    return [{ id, technique: m.technique, before, move, response, later, responseLabel: m.responseLabel, landed, alternativeReading: m.alternativeReading, myVerdict: ctx.decided.moments.find((d) => d.id === id)?.myVerdict ?? null }]
+    return [{ id, technique: m.technique, before, move, response, later, responseLabel: m.responseLabel, landed, alternativeReading: m.alternativeReading, myVerdict: ctx.decided.moments[id] ?? null }]
   })
 }
 
@@ -261,22 +268,32 @@ function checkFlags(source: ReviewSource, rel: Relations, report: Reporter, ctx:
     const id = flagId(ctx.callId, d.code, severity, d.evidence)
     const before = ctx.decided.flags.find((f) => f.id === id)
     const start: FlagState = severity === "hard" ? "needs_audio_check" : "candidate"
-    // A decision I made stands only while the words it was about are still the words.
-    const wordsChanged = before && !before.evidence.every((e) => quoteInText(e.quote, rel.turn(e.turnId)?.text ?? ""))
-    const carried = before && !wordsChanged ? { state: before.state, history: before.history } : null
-    const reset = before && wordsChanged ? [...before.history, { state: start, at: ctx.now, reason: "The words were corrected after your decision, so it needs another look." }] : null
-    return {
-      id, severity, ...d, sourceRef: null,
-      myVerdict: carried ? before?.myVerdict ?? null : null, myNote: before?.myNote ?? null,
-      state: carried?.state ?? start,
-      history: carried?.history ?? reset ?? [{ state: start, at: ctx.now, reason: d.origin === "detector" ? "Found by Relay's own check. Gemini didn't flag it." : "Flagged in Gemini's review." }],
-    }
+    const base = { id, severity, ...d, sourceRef: null, myNote: before?.myNote ?? null }
+    if (!before) return { ...base, myVerdict: null, state: start, decision: null, history: [{ state: start, at: ctx.now, reason: d.origin === "detector" ? "Found by Relay's own check. Gemini didn't flag it." : "Flagged in Gemini's review." }] }
+    // What I settled stands while the lines it was about still say the same. If they don't, it waits in case they do again.
+    const decision = decisionOn(before, start, rel)
+    const stands = decision !== null && decision.lines.every((l) => { const turn = rel.turn(l.turnId); return turn?.speaker === l.speaker && sameClaim(l.text, turn.text) })
+    const state = stands ? decision.state : start
+    const reason = stands ? "The words are back to what you decided on, so your decision stands again." : "The words were corrected after your decision, so it needs another look."
+    return { ...base, myVerdict: stands ? decision.myVerdict : null, state, decision, history: state === before.state ? before.history : [...before.history, { state, at: ctx.now, reason }] }
   })
 
   // A flag I had already decided on doesn't vanish when a correction removes its basis; it is marked superseded (§9.4).
   const gone = ctx.decided.flags.filter((f) => !flags.some((x) => x.id === f.id) && (FINAL.includes(f.state) || f.state === "superseded"))
-  return [...flags, ...gone.map((f): IntegrityFlag => (f.state === "superseded" ? f : { ...f, state: "superseded", history: [...f.history, { state: "superseded", at: ctx.now, reason: "A correction to the transcript removed the words this relied on." }] }))]
+  return [...flags, ...gone.map((f): IntegrityFlag => (f.state === "superseded" ? f : { ...f, state: "superseded", decision: decisionOn(f, null, rel), history: [...f.history, { state: "superseded", at: ctx.now, reason: "A correction to the transcript removed the words this relied on." }] }))]
 }
+
+/** Flags from before decisions kept their lines: the line as Gemini judged it if the quote is in it, otherwise as it reads now. */
+function decisionOn(f: IntegrityFlag, start: FlagState | null, rel: Relations): FlagDecision | null {
+  if (f.decision !== undefined) return f.decision
+  if (f.state === start || f.state === "superseded") return null
+  return { state: f.state, myVerdict: f.myVerdict, lines: f.evidence.map((e) => ({ turnId: e.turnId, speaker: e.role, text: quoteInText(e.quote, rel.before(e.turnId)) ? rel.before(e.turnId) : rel.turn(e.turnId)?.text ?? "" })) }
+}
+
+/** What I settle about a flag, with its lines as they read now. */
+export const decisionNow = (flag: Pick<IntegrityFlag, "evidence">, state: FlagState, myVerdict: FlagDecision["myVerdict"], turns: readonly Turn[]): FlagDecision => ({
+  state, myVerdict, lines: turns.filter((t) => flag.evidence.some((e) => e.turnId === t.id)).map((t) => ({ turnId: t.id, speaker: t.speaker, text: t.text })),
+})
 
 /** Stable across re-checks, so my decision finds its flag again. A hard flag is one per kind per call. */
 export const flagId = (callId: string, code: FlagCode, severity: IntegrityFlag["severity"], evidence: readonly Evidence[]) =>
@@ -286,7 +303,7 @@ export const flagId = (callId: string, code: FlagCode, severity: IntegrityFlag["
 
 const checkGoal = (source: ReviewSource, rel: Relations): LearnerGoal | null => {
   if (!source.learnerGoal) return null
-  const evidence = rel.evidence(source.learnerGoal.evidence, "learnerGoal.evidence", "their_side")
+  const evidence = rel.evidence(source.learnerGoal.evidence, "learnerGoal.evidence", "their_side", source.learnerGoal.statement)
   return evidence.length ? { statement: source.learnerGoal.statement, evidence } : null
 }
 
@@ -302,14 +319,14 @@ function checkSnapshot(source: ReviewSource, rel: Relations, report: Reporter): 
       report.reject(path, "forbidden_claim", "Claims to read lying or a personality type. Removed.")
       return null
     }
-    const quoted = rel.evidence(raw.evidence, `${path}.evidence`, "their_side")
+    const quoted = rel.evidence(raw.evidence, `${path}.evidence`, "their_side", raw.statement)
     const evidence = worry ? rel.forWorry(raw.statement, quoted, `${path}.evidence`) : quoted
     if (!quoted.length) report.reject(path, "no_evidence", `${inQuotes(raw.statement)} has no quote from them that could be found.`)
     return evidence.length ? { statement: raw.statement, evidence, confidence: raw.confidence } : null
   }
-  const backed = <T extends { evidence: { turnId: string; quote: string }[] }>(list: readonly T[], path: string) =>
+  const backed = <T extends { evidence: { turnId: string; quote: string }[] }>(list: readonly T[], path: string, about: (item: T) => string) =>
     list.flatMap((item, i) => {
-      const evidence = rel.evidence(item.evidence, `${path}[${i}].evidence`, "their_side")
+      const evidence = rel.evidence(item.evidence, `${path}[${i}].evidence`, "their_side", about(item))
       return evidence.length ? [{ ...item, evidence }] : []
     })
   /** Only the learner's own turns count: a parent's "kar denge" isn't the learner's commitment (F7). */
@@ -321,6 +338,11 @@ function checkSnapshot(source: ReviewSource, rel: Relations, report: Reporter): 
       seen.add(tag.turnId)
       if (turn.speaker !== "learner") {
         report.fix(path, "not_learner", `The line at ${tag.turnId} was tagged as ${what}, but the learner didn't say it. Tag removed.`)
+        return false
+      }
+      if (rel.turnedRound(tag.turnId)) {
+        rel.outdated.add(tag.turnId)
+        report.reject(path, "line_corrected", `The line at ${tag.turnId} was tagged as ${what}. You corrected it, and it now says ${inQuotes(turn.text)}. Tag removed.`)
         return false
       }
       if (isPoliteness(turn.text)) {
@@ -339,8 +361,8 @@ function checkSnapshot(source: ReviewSource, rel: Relations, report: Reporter): 
   return {
     primaryMotive: hunch(s.primaryMotive, "learner.primaryMotive"),
     hiddenFear: hunch(s.hiddenFear, "learner.hiddenFear", true),
-    decisionMakers: backed(s.decisionMakers, "learner.decisionMakers"),
-    constraints: backed(s.constraints, "learner.constraints"),
+    decisionMakers: backed(s.decisionMakers, "learner.decisionMakers", (d) => d.who),
+    constraints: backed(s.constraints, "learner.constraints", (c) => c.statement),
     awarenessStage: s.awarenessStage,
     buyingSignals: rel.evidence(s.buyingSignals, "learner.buyingSignals", "their_side"),
     redFlags: rel.evidence(s.redFlags, "learner.redFlags", "their_side"),
@@ -358,11 +380,11 @@ const NEARBY: readonly Topic[] = ["classes", "fees", "placement", "validity"]
 function checkQuestions(source: ReviewSource, rel: Relations, report: Reporter): QuestionObservation[] {
   return source.questions.flatMap((q, i): QuestionObservation[] => {
     const path = `questions[${i}]`
-    const question = rel.one(q.question, `${path}.question`, "their_side")
+    const [question] = rel.said([q.question], `${path}.question`, "their_side")
     if (!question) return []
     const at = rel.at(question.turnId)
-    const repeats = rel.after(rel.evidence(q.repeats, `${path}.repeats`, "their_side"), at, `${path}.repeats`, "a repeat of the question")
-    const answerEvidence = rel.after(rel.evidence(q.answerEvidence, `${path}.answerEvidence`, "anyone"), at, `${path}.answerEvidence`, "the answer")
+    const repeats = rel.after(rel.said(q.repeats, `${path}.repeats`, "their_side"), at, `${path}.repeats`, "a repeat of the question")
+    const answerEvidence = rel.after(rel.said(q.answerEvidence, `${path}.answerEvidence`, "anyone"), at, `${path}.answerEvidence`, "the answer")
     const answers = answerEvidence.filter((e) => e.role === "counsellor").map((e) => rel.turn(e.turnId)).filter((t): t is Turn => t !== null)
 
     let status = q.status
@@ -407,7 +429,8 @@ function checkPromises(source: ReviewSource, rel: Relations, report: Reporter, c
     }
     const line = rel.turn(basis.turnId)?.text ?? ""
     const given = p.dueWords?.trim() || null
-    const dueWords = given && evidence.map((e) => asSaid(given, rel.turn(e.turnId)?.text ?? "")).find((words) => words !== null)
+    // "chhe baje" that I corrected to "saat baje" moves the promise to seven.
+    const dueWords = given && evidence.map((e) => rel.wordsNow(asSaid(given, rel.before(e.turnId)), e.turnId) ?? asSaid(given, rel.turn(e.turnId)?.text ?? "")).find((words) => words !== null)
     if (given && !dueWords) report.fix(path, "due_words_not_said", `${inQuotes(given)} wasn't said with this promise, so no due time is shown.`)
     let agreement = own || p.agreement === "declined" ? p.agreement : "unclear"
     if (own && agreement === "agreed" && !evidence.some((e) => e.role !== p.owner)) {

@@ -1,5 +1,7 @@
 /** What a correction did to a line: how many words it changed, and what became of a quote taken from it. */
-import { clauseAround, type Span } from "../detect/topics"
+import { negations } from "../detect/lexicon"
+import { clauseAround, keywords, mainTopic, topicsIn, type Span } from "../detect/topics"
+import { checkClaims, factsSaid } from "./claims"
 import { wordsOf, type Word } from "./quotes"
 
 type Range = { from: number; to: number }
@@ -96,6 +98,30 @@ export function followQuote(quote: string, before: string, after: string): { quo
   const range = { from: place(first, "from"), to: place(last, "to") }
   if (size(range) < 1) return null
   const where = span(a, range)
-  const now = after.slice(where.start, where.end)
+  // A whole line stays whole, with its "[laughs]", and a question keeps its question mark.
+  const whole = q.length === b.length && size(range) === a.length
+  const mark = /[?!.…।]\s*$/.test(quote) ? /^[?!.…।]*/.exec(after.slice(where.end))?.[0].length ?? 0 : 0
+  const now = whole ? after.trim() : after.slice(where.start, where.end + mark)
   return isSmallFix(quote, now) ? { quote: now, was: thought(before, span(b, { from: first, to: last + 1 })), now: thought(after, where) } : null
 }
+
+/** A "nahi" came or went. */
+export const flipped = (p: { was: string; now: string }) => negations(p.was) !== negations(p.now)
+
+/**
+ * A quote from a corrected line, in the corrected words. Null when the fix changed what it was quoted for: a "nahi" came or
+ * went, too little of it is left, or the words that tied it to `about` are gone ("EMI ka issue hai" → "Exam ka issue hai").
+ */
+export function carryQuote(quote: string, before: string, after: string, about: string | null = null): string | null {
+  const found = followQuote(quote, before, after)
+  if (!found || flipped(found)) return null
+  if (about === null) return found.quote
+  const subject = mainTopic(about)
+  if (subject && topicsIn(found.was).includes(subject) && !topicsIn(found.now).includes(subject)) return null
+  const tie = keywords(about).filter((word) => keywords(quote).includes(word))
+  return tie.length && !tie.some((word) => keywords(found.quote).includes(word)) ? null : found.quote
+}
+
+/** Whether a decision about these words still fits them: a small fix, no "nahi" came or went, and no new amount or date. */
+export const sameClaim = (before: string, after: string) =>
+  before === after || (isSmallFix(before, after) && !flipped({ was: before, now: after }) && !checkClaims(after, factsSaid([before])).unsupported.length)

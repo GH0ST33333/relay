@@ -1,7 +1,7 @@
 import { describe, test } from "node:test"
 import assert from "node:assert/strict"
 import { deepCopy } from "./helpers"
-import { details, edited, envelopeFor, FILES, criterionIds, OPEN, rating, run, sample, strategy } from "./pipeline"
+import { criterionIds, decided, details, edited, envelopeFor, FILES, OPEN, rating, run, sample, strategy } from "./pipeline"
 import { contactProposals } from "../../src/domain/detect/detectors"
 import { checkIdentity, parseParts } from "../../src/domain/packet/parse"
 import { reviewOf, sampleAnswer, transcriptOf } from "../../src/services/samples"
@@ -96,8 +96,7 @@ describe("F3. Conversion-looking call with hard flags", () => {
   })
   test("undecided: pending, no Call score. Confirmed: 60 at most, flagged", () => {
     assert.deepEqual([r.review.computed.integrity, r.review.computed.callScore], ["pending", null])
-    const confirmed = { ...r, review: { ...r.review, flags: r.review.flags.map((f) => (f.severity === "hard" ? { ...f, state: "confirmed" as const } : f)) } }
-    const after = edited(confirmed, (t) => t)
+    const after = edited(decided(r, "confirmed", (f) => f.severity === "hard"), (t) => t)
     assert.equal(after.review.computed.integrity, "flagged")
     assert(after.review.computed.callScore !== null && after.review.computed.callScore <= 60, String(after.review.computed.callScore))
   })
@@ -137,7 +136,7 @@ describe("F6. Contradiction and reframe", () => {
   })
   test("confirmed, the one already scored as 0 takes nothing more; the other takes 2 points", () => {
     const r = run(sample("F06a"))
-    const after = edited({ ...r, review: { ...r.review, flags: r.review.flags.map((f) => ({ ...f, state: "confirmed" as const })) } }, (t) => t)
+    const after = edited(decided(r, "confirmed"), (t) => t)
     const lines = after.review.computed.penalties.map((p) => [p.turnIds[0], p.points])
     assert.deepEqual(lines.sort(), [["t003", 0], ["t005", 2]])
   })
@@ -242,6 +241,6 @@ describe("F12. Same shape, wrong call", () => {
 test("F14 as a call: 88 and 84 blend to 86 and are shown as 60 once the flag is confirmed", () => {
   const r = run(sample("F14"))
   assert.deepEqual([r.review.computed.A.score, r.review.computed.adjustedB, r.review.computed.callScore, r.review.computed.integrity], [88, 84, null, "pending"])
-  const after = edited({ ...r, review: { ...r.review, flags: r.review.flags.map((f) => ({ ...f, state: "confirmed" as const })) } }, (t) => t)
+  const after = edited(decided(r, "confirmed"), (t) => t)
   assert.deepEqual([after.review.computed.blend, after.review.computed.callScore, after.review.computed.capped], [86, 60, true])
 })

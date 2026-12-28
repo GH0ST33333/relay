@@ -3,7 +3,7 @@ import { buildRepairMessage, buildReviewPacket, buildStrategyPacket, buildTransc
 import { checkIdentity, parseParts, tooLarge, type AnswerShape, type IdentityProblem } from "../domain/packet/parse"
 import { hideFor, redact, restoreQuote } from "../domain/packet/redact"
 import { DETECTOR_VERSION } from "../domain/detect/detectors"
-import { assembleReview, fingerprint, judgedFrom, purposeOf, recompute } from "../domain/review"
+import { assembleReview, fingerprint, judgedFrom, purposeOf, recompute, verdictsIn } from "../domain/review"
 import { fail, ok, type Result } from "../domain/result"
 import { rolesOk } from "../domain/score"
 import { canStartWaiting, nextCallStatus, nextJobState, resumeJob, type CallEvent, type JobEvent } from "../domain/state"
@@ -16,6 +16,7 @@ import {
 import { applyRepair, readReviewBody, readStrategyBody, readTranscriptBody } from "../domain/validate/answer"
 import { rejected, Reporter } from "../domain/validate/report"
 import { ANSWER_SCHEMA_VERSION } from "../domain/validate/schema"
+import { decisionNow } from "../domain/validate/review"
 import { checkStrategy, planIsEmpty } from "../domain/validate/strategy"
 import { buildTranscript } from "../domain/validate/transcript"
 import { criterionById } from "../domain/rubric"
@@ -26,6 +27,7 @@ import type { Ctx } from "./context"
 import { isSampleTranscript, sampleFor } from "./demo"
 import { OPEN_CONTACT, projectionOps } from "./learners"
 import { lessonOps, lessonsFor, strategyMemory } from "./memory"
+import { judgedRevision } from "./revisions"
 import { activeRubric } from "./rubrics"
 
 const KEEP_TEXT_MS = 7 * DAY_MS
@@ -248,14 +250,14 @@ async function accept(ctx: Ctx, view: CallView & { job: Job }, packet: Packet, v
   // Quotes of hidden words come back as [LEARNER]; put the real words back before they are matched.
   const restored = packet.tokens.length ? restoreSource(source, transcript, packet) : source
   const formatReport = { fixes: [...tReport.fixes, ...found.fixes], rejections: [...tReport.rejections, ...found.rejections] }
-  const inputs = { transcript, rubric, call, learnerNames: learnerNames(view.learner), now: ctx.now() }
+  const inputs = { transcript, judged: transcript, rubric, call, learnerNames: learnerNames(view.learner), now: ctx.now() }
   let review = assembleReview({ id: ctx.id("review"), callId: call.id, packetId: packet.id, route: packet.route, model, source: restored, formatReport, createdAt: ctx.now(), reviewerPrompt: packet.promptVersion, strategistPrompt: null }, inputs, null)
   const sameWords = packet.stage === "review_text" && view.review !== null
   if (sameWords && view.review) {
     // Same transcript, so my earlier decisions about it still mean something.
     const mine = view.review
     review = recompute({
-      ...review, strategistPlanId: mine.strategistPlanId, moments: review.moments.map((m) => ({ ...m, myVerdict: mine.moments.find((x) => x.id === m.id)?.myVerdict ?? null })),
+      ...review, strategistPlanId: mine.strategistPlanId, moments: [], momentVerdicts: verdictsIn(mine),
       ratings: review.ratings.map((r) => ({ ...r, myOverride: mine.ratings.find((x) => x.criterionId === r.criterionId)?.myOverride ?? null })), flags: mine.flags,
     }, inputs)
   }
@@ -307,12 +309,16 @@ async function takeRepair(ctx: Ctx, view: CallView, packet: Packet, text: string
   const gMap = packet.gMap ?? transcript.gMap
   const fixed = applyRepair(review.source, parsed.value, gMap)
   if (!fixed.repaired.length) return { kind: "rejected", message: "This answer has none of the parts that were asked for. The review is unchanged." }
-  const source = packet.tokens.length ? restoreSource(fixed.source, transcript, packet) : fixed.source
+  // Gemini repairs its answer in the words it was given, so the repair is judged on those too, not on what I corrected since.
+  const given = (await judgedRevision(ctx, review, transcript)) ?? transcript
+  const source = packet.tokens.length ? restoreSource(fixed.source, given, packet) : fixed.source
   const touched = (path: string) => fixed.repaired.some((s) => path === s || path.startsWith(`${s}.`) || path.startsWith(`${s}[`))
   const formatReport = { fixes: [...review.formatReport.fixes.filter((l) => !touched(l.path)), ...fixed.found.fixes], rejections: [...review.formatReport.rejections.filter((l) => !touched(l.path)), ...fixed.found.rejections] }
-  const next: Review = { ...review, source, formatReport, judged: judgedFrom({ source }, transcript) }
+  const next: Review = { ...review, source, formatReport, judged: judgedFrom({ source }, given) }
   const saved = await reviewOps(ctx, { call: view.call, review: next, transcript, plan: view.plan, learner: view.learner })
-  const repair = repairFor(spent, settings, saved.review.validation, transcript, gMap)
+  // What still needs repair is what's wrong in those same words. What went with a correction of mine isn't Gemini's mistake.
+  const asGiven = recompute(next, { transcript: given, judged: given, rubric: await activeRubric(ctx), call: view.call, learnerNames: learnerNames(view.learner), now: ctx.now() })
+  const repair = repairFor(spent, settings, asGiven.validation, given, gMap)
   const final = { ...saved.review, validation: { ...saved.review.validation, repairMessage: repair } }
   await ctx.write([put("packets", spent), ...saved.ops.filter((o) => !(o.op === "put" && o.store === "reviews")), put("reviews", final)])
   return { kind: "accepted", stage: packet.stage, report: final.validation, repair }
@@ -328,7 +334,9 @@ async function acceptStrategy(ctx: Ctx, view: CallView, packet: Packet, value: R
     if (wait) await ctx.write([put("jobs", wait)])
     return { kind: "rejected", message: `The strategy couldn't be read. ${found.rejections.map((r) => r.detail).slice(0, 3).join(" ")} Your review is untouched. Ask Gemini to send the whole JSON again.` }
   }
-  const { plan: content, report } = checkStrategy(body, { turns: transcript.turns, gMap: packet.gMap ?? {}, tokens: packet.tokens, contact: learner?.contactState ?? OPEN_CONTACT(ctx.now()), now: ctx.nowMs() })
+  // A repair is about the words the first answer was given. Anything I corrected since is worked out afterwards, as always.
+  const given = (packet.usedAt && view.plan && (await judgedRevision(ctx, view.plan, transcript, view.plan.transcriptRevision))) || transcript
+  const { plan: content, report } = checkStrategy(body, { turns: given.turns, gMap: packet.gMap ?? {}, tokens: packet.tokens, contact: learner?.contactState ?? OPEN_CONTACT(ctx.now()), now: ctx.nowMs() })
   report.fixes.unshift(...found.fixes)
   report.rejections.unshift(...found.rejections)
   if (planIsEmpty(content) && report.rejections.length) {
@@ -339,8 +347,8 @@ async function acceptStrategy(ctx: Ctx, view: CallView, packet: Packet, value: R
   const repair = repairFor(packet, view.settings, validation, transcript, packet.gMap ?? {})
   const cited = citedLines(content)
   const plan: StrategistPlan = {
-    id: ctx.id("plan"), callId: call.id, learnerId: call.learnerId, promptVersion: packet.promptVersion, ...content, packetId: packet.id, transcriptRevision: transcript.revision, validation: { ...validation, repairMessage: repair }, model,
-    judged: Object.fromEntries(transcript.turns.filter((t) => cited.has(t.id)).map((t) => [t.id, fingerprint(t)])), ...ctx.stamp(),
+    id: ctx.id("plan"), callId: call.id, learnerId: call.learnerId, promptVersion: packet.promptVersion, ...content, packetId: packet.id, transcriptRevision: given.revision, validation: { ...validation, repairMessage: repair }, model,
+    judged: Object.fromEntries(given.turns.filter((t) => cited.has(t.id)).map((t) => [t.id, fingerprint(t)])), ...ctx.stamp(),
   }
   const saved = await reviewOps(ctx, { call, review: { ...review, strategistPlanId: plan.id, versions: { ...review.versions, strategistPrompt: packet.promptVersion } }, transcript, plan, learner })
   await ctx.write([
@@ -424,8 +432,9 @@ export const decideFlag = (ctx: Ctx, callId: string, flagId: string, decision: "
     const state: FlagState = decision === "reopen" ? (flag.severity === "hard" ? "needs_source" : "candidate") : decision
     const label = rubric.integrity.flags[flag.code].label
     const real = reasonCode === "flag_wrong_deadline_was_real" ? " The deadline was real." : ""
+    const myVerdict = decision === "confirmed" || decision === "disputed" ? decision : null
     const next: IntegrityFlag = {
-      ...flag, state, myVerdict: decision === "confirmed" || decision === "disputed" ? decision : null, myNote: note.trim() || flag.myNote,
+      ...flag, state, myVerdict, decision: state === "candidate" ? null : decisionNow(flag, state, myVerdict, view.transcript.turns), myNote: note.trim() || flag.myNote,
       history: [...flag.history, { state, at: ctx.now(), reason: `${NOTE[decision]}${real}${note.trim() ? ` "${note.trim()}"` : ""}` }],
     }
     const quote = flag.evidence.find((e) => e.role === "counsellor")?.quote

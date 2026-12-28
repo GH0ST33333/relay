@@ -1,7 +1,7 @@
 /** Part 4: creating, unlocking and locking the vault, and which tab may write to it. */
 import { rubricOnFirstRun } from "./rubrics"
 import { Ctx, type Mode } from "./context"
-import { defaultSettings, loadSettings, tick } from "./settings"
+import { defaultSettings, loadSettings, REVIEW_RULES, tick } from "./settings"
 import { makeId, RANDOM_BYTES } from "../domain/ids"
 import { describe, fail, ok, type Result } from "../domain/result"
 import { toIstIso } from "../domain/time"
@@ -96,7 +96,7 @@ export class Vault {
       const now = this.platform.clock.now()
       const { header, keys } = await createVaultKeys(passphrase, { vaultId: makeId("vault", now, randomBytes(RANDOM_BYTES)), createdAt: toIstIso(now) })
       const db = new VaultDb(idb, keys)
-      const settings = defaultSettings(toIstIso(now), { browserProfile: options.browserProfile.trim(), origin: this.platform.origin, consent: tick(toIstIso(now)) })
+      const settings = defaultSettings(toIstIso(now), { browserProfile: options.browserProfile.trim(), origin: this.platform.origin, consent: tick(toIstIso(now)), reviewRules: REVIEW_RULES })
       const rubric = rubricOnFirstRun(toIstIso(now))
       await db.write([put("settings", { ...settings, activeRubric: rubric.id }), put("rubrics", rubric)])
       // The header goes in last: without it there is no vault, so a failure before this leaves nothing half-made.
@@ -200,7 +200,7 @@ export class Vault {
       const { header, keys } = await createVaultKeys(DEMO_PASSPHRASE, { vaultId: "vlt_demo", createdAt: now, iterations: DEMO_ITERATIONS })
       const db = new VaultDb(idb, keys)
       const rubric = rubricOnFirstRun(now)
-      await db.write([put("settings", defaultSettings(now, { origin: this.platform.origin, browserProfile: "Demo", consent: tick(now), activeRubric: rubric.id })), put("rubrics", rubric)])
+      await db.write([put("settings", defaultSettings(now, { origin: this.platform.origin, browserProfile: "Demo", consent: tick(now), activeRubric: rubric.id, reviewRules: REVIEW_RULES })), put("rubrics", rubric)])
       await writeHeader(idb, header)
       await seed(new Ctx("demo", db, this.platform.clock, () => "yes", () => {}))
       await this.enter("demo", idb, header, keys)

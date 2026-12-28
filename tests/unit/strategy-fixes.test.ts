@@ -32,8 +32,8 @@ describe("a small fix leaves it standing", () => {
     assert.deepEqual(guesses(fixed), guesses(before))
   })
   test("its quotes use my words, and it says what I changed", () => {
-    assert.equal(fixed.read.hypotheses[0]?.evidence[0]?.quote, "Exam ke time bhi shift change karna padega")
-    assert.equal(fixed.stall.firstUnanswered?.quote, "Exam ke time bhi shift change karna padega")
+    assert.equal(fixed.read.hypotheses[0]?.evidence[0]?.quote, "Exam ke time bhi shift change karna padega?")
+    assert.equal(fixed.stall.firstUnanswered?.quote, "Exam ke time bhi shift change karna padega?")
     assert.deepEqual(fixed.fixes, [{ turnId: "t002", parts: [{ was: "Exam ke time bhi shift swap karna padega", now: "Exam ke time bhi shift change karna padega" }] }])
   })
   test("a fix in a line it doesn't quote changes nothing at all", () => {

@@ -1,4 +1,5 @@
 /** Starts Relay, keeps one page on screen, and clears everything the moment the vault locks. */
+import { bringUpToDate } from "../services/calls"
 import type { Ctx } from "../services/context"
 import { finishPending, purgeExpired } from "../services/review"
 import { backupDue, loadSettings } from "../services/settings"
@@ -99,6 +100,8 @@ export class App {
     try {
       await purgeExpired(this.ctx)
       const finished = await finishPending(this.ctx)
+      const whole = await bringUpToDate(this.ctx)
+      if (whole) this.toast(`Relay now keeps a review's findings after a small fix, so ${whole === 1 ? "one review has" : `${whole} reviews have`} theirs back.`)
       if (finished) this.toast(`Finished checking ${finished === 1 ? "an answer" : `${finished} answers`} you pasted before Relay closed.`)
     } catch (error) {
       this.toast(error instanceof Error ? error.message : "Something went wrong while opening the vault.", "bad")

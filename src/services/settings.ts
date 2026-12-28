@@ -13,10 +13,14 @@ export const CONSENTS = [
 export const missingConsents = (settings: Pick<Settings, "consent">) => CONSENTS.filter((c) => !settings.consent.some((t) => t.key === c.key && t.text === c.text))
 export const tick = (at: string): ConsentTick[] => CONSENTS.map((c) => ({ ...c, at }))
 
+/** Goes up when the same answer from Gemini is worked out differently, so older vaults are brought up to date once. */
+export const REVIEW_RULES = 2
+
+/** What a vault has until something is saved. `reviewRules` starts at the first version's, because that version didn't save it. */
 export function defaultSettings(now: string, more: Partial<Settings> = {}): Settings {
   return {
     id: "app", autoLockMinutes: 15, repairRounds: 1, trustConfidentSpeakers: false, showCallScore: true, defaultMode: "review", memoryBudgetWords: DEFAULT_BUDGET_WORDS, activeRubric: "",
-    consent: [], browserProfile: "", origin: "", lastBackupAt: null, geminiModel: "", createdAt: now, updatedAt: now, schemaVersion: SCHEMA_VERSION, ...more,
+    consent: [], browserProfile: "", origin: "", lastBackupAt: null, geminiModel: "", reviewRules: 1, createdAt: now, updatedAt: now, schemaVersion: SCHEMA_VERSION, ...more,
   }
 }
 

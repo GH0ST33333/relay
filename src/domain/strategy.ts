@@ -3,13 +3,12 @@
  * words in its quotes. What a fix turned round is set aside: "EMI ka issue hai" → "nahi hai" takes the EMI guess and the
  * lines built on it, and nothing else (F11). Worked out on every read and never saved, so undoing a fix brings it all back.
  */
-import { negations } from "./detect/lexicon"
 import { dismissedTopics, keywords, mainTopic, overlap, topicsIn, type Topic } from "./detect/topics"
 import { fingerprint } from "./review"
 import type { Evidence, PlanHypothesis, StrategistPlan, Transcript, Turn } from "./types"
 import { WORRY_KINDS } from "./types"
 import { checkClaims, factsSaid } from "./validate/claims"
-import { changedParts, followQuote, isSmallFix } from "./validate/linefix"
+import { carryQuote, changedParts, flipped, followQuote, isSmallFix } from "./validate/linefix"
 
 type Line = "opener" | "firstQuestion" | "objectionPlan" | "anchor" | "close"
 export type StrategyPart = Line | "guess" | "avoid" | "realDecision" | "whoDecides" | "likelyNextObjection" | "caresMost" | "whatMakesYesEasy" | "alternativeExplanation" | "better"
@@ -44,8 +43,6 @@ type Change = { id: string; was: Turn; now: Turn; parts: Part[] }
 
 const without = (list: readonly Topic[], those: readonly Topic[]) => list.filter((t) => !those.includes(t))
 const theirs = (t: Turn) => t.speaker !== "counsellor"
-/** A "nahi" came or went. */
-const flipped = (p: Part) => negations(p.was) !== negations(p.now)
 
 /**
  * The subjects a fix turned round. "EMI ka issue hai" → "nahi hai" settles fees, and the other way reopens them. Only their
@@ -74,25 +71,25 @@ export function standingStrategy(plan: StrategistPlan, built: Pick<Transcript, "
   if (!missing && !changes.length) return whole
 
   // --- Its quotes, in the words as they are now.
-  const follow = (e: { turnId: string; quote: string }): (Part & { evidence: Evidence }) | null => {
+  const today = (e: { turnId: string; quote: string }, carry: (quote: string, before: string, after: string) => string | null): Evidence | null => {
     const [old, line] = [was.get(e.turnId), now.get(e.turnId)]
     if (!old || !line || line.speaker === "unknown" || theirs(old) !== theirs(line)) return null
-    const found = old.text === line.text ? { quote: e.quote, was: line.text, now: line.text } : followQuote(e.quote, old.text, line.text)
-    return found && { was: found.was, now: found.now, evidence: { turnId: e.turnId, quote: found.quote, role: line.speaker } }
+    const quote = old.text === line.text ? e.quote : carry(e.quote, old.text, line.text)
+    return quote === null ? null : { turnId: e.turnId, quote, role: line.speaker }
   }
-  /** Still says what it was quoted for: no "nahi" came or went, and it's still about the same thing. */
-  const still = (e: { turnId: string; quote: string }, subject: Topic | null = null): Evidence[] => {
-    const f = follow(e)
-    const strayed = f !== null && subject !== null && topicsIn(f.was).includes(subject) && !topicsIn(f.now).includes(subject)
-    return f && !flipped(f) && !strayed ? [f.evidence] : []
+  /** Only if it still says what it was quoted for. */
+  const still = (e: { turnId: string; quote: string }, about: string | null = null): Evidence[] => {
+    const found = today(e, (quote, before, after) => carryQuote(quote, before, after, about))
+    return found ? [found] : []
   }
-  const point = (e: Evidence | null) => (e ? follow(e)?.evidence ?? null : null)
+  /** Only where something was said, such as the last question, whatever it says now. */
+  const point = (e: Evidence | null) => (e ? today(e, (quote, before, after) => followQuote(quote, before, after)?.quote ?? null) : null)
 
   // --- Its guesses. One with no quote left has nothing to stand on.
   const guesses = read.hypotheses.map((h): PlanHypothesis => {
     const subject = mainTopic(h.statement)
     const denied = (e: Evidence) => WORRY_KINDS.includes(h.kind) && subject !== null && dismissedTopics(now.get(e.turnId)?.text ?? "").includes(subject)
-    return { ...h, evidence: h.evidence.flatMap((e) => still(e, subject)).filter((e) => !denied(e)), contrary: h.contrary.flatMap((e) => still(e, subject)) }
+    return { ...h, evidence: h.evidence.flatMap((e) => still(e, h.statement)).filter((e) => !denied(e)), contrary: h.contrary.flatMap((e) => still(e, h.statement)) }
   })
   const kept = guesses.filter((h) => h.evidence.length)
   const gone = guesses.filter((h) => !h.evidence.length)

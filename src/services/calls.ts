@@ -1,18 +1,20 @@
 /** Importing a recording, and every correction I can make to a transcript. */
 import { readFileName } from "../domain/filename"
-import { recompute, changedTurns, fingerprint, findingsFor, summarise } from "../domain/review"
+import { recompute, fingerprint, findingsFor, summarise } from "../domain/review"
 import { fail, ok, type Result } from "../domain/result"
 import { nextCallStatus, type CallEvent } from "../domain/state"
 import type { Strategy } from "../domain/strategy"
+import { decisionNow } from "../domain/validate/review"
 import type {
-  AudioManifest, Batch, Call, CallPurpose, Correction, Finding, IntegrityFlag, Job, Learner, Packet, Review, Settings, Speaker, StrategistPlan, Transcript, Turn, TurnCheck, Waveform,
+  AudioManifest, Batch, Call, CallPurpose, CallStatus, Correction, Finding, IntegrityFlag, Job, Learner, Packet, Review, Settings, Speaker, StrategistPlan, Transcript, Turn, TurnCheck, Waveform,
 } from "../domain/types"
 import { AUDIO_CHUNK_BYTES, sha256Hex } from "../infra/crypto"
 import { del, put, type Op } from "../infra/db"
 import type { Ctx } from "./context"
 import { evidenceOfCall, getLearner, learnersByPhone, newLearner, projectionOps, strategyNow } from "./learners"
+import { judgedRevision } from "./revisions"
 import { activeRubric } from "./rubrics"
-import { loadSettings, missingConsents } from "./settings"
+import { loadSettings, missingConsents, REVIEW_RULES, saveSettings } from "./settings"
 
 export const listCalls = async (ctx: Ctx): Promise<Call[]> => (await ctx.db.all<Call>("calls")).sort((a, b) => Date.parse(b.startedAt ?? b.createdAt) - Date.parse(a.startedAt ?? a.createdAt))
 
@@ -111,16 +113,19 @@ export const learnerNames = (learner: Learner | null) => (learner ? [learner.dis
 
 // ---------------------------------------------------------------- Saving a changed review with everything it affects
 
+/** A call whose review a correction outdated is marked so, until the correction is undone or Gemini judges the call again (§5.15). */
+const drift = (status: CallStatus, stale: boolean): CallEvent | undefined => (stale ? (status === "reviewed" ? "edit_transcript" : undefined) : status === "stale" ? "undo_edit" : undefined)
+
 /**
  * Re-checks a review after something changed, and returns the writes for the review, its rows, its plan, its call and its
  * learner. One list, one transaction.
  */
 export async function reviewOps(ctx: Ctx, input: { call: Call; review: Review; transcript: Transcript; plan: StrategistPlan | null; learner: Learner | null; event?: CallEvent }): Promise<{ ops: Op[]; call: Call; review: Review; strategy: Strategy | null }> {
   const { learner, transcript } = input
-  const review = recompute(input.review, { transcript, rubric: await activeRubric(ctx), call: input.call, learnerNames: learnerNames(learner), now: ctx.now() })
+  const review = recompute(input.review, { transcript, judged: await judgedRevision(ctx, input.review, transcript), rubric: await activeRubric(ctx), call: input.call, learnerNames: learnerNames(learner), now: ctx.now() })
   const plan = input.plan && { ...input.plan, learnerId: input.call.learnerId, updatedAt: ctx.now() }
   const strategy = await strategyNow(ctx, plan, transcript)
-  const event = input.event
+  const event = input.event ?? drift(input.call.status, review.stale)
   const status = event ? nextCallStatus(input.call.status, event) : null
   const call: Call = { ...input.call, purpose: review.purpose, latestTranscriptId: transcript.id, summary: summarise(review, strategy !== null && !strategy.withdrawn), status: status?.ok ? status.value : input.call.status, updatedAt: ctx.now() }
   const old = await ctx.db.by<"findings", Finding>("findings", "reviewId", review.id)
@@ -145,14 +150,18 @@ const correction = (ctx: Ctx, callId: string, reviewId: string | null, more: Pic
 // ---------------------------------------------------------------- Transcript corrections (§5.3, §7.5)
 
 export type TurnEdit = { text?: string; speaker?: Speaker; otherLabel?: string | null }
-export type Edited = {
-  /** Lines the review relied on that no longer say what Gemini judged. */
-  changed: string[]
-  /** What this did to the strategy: nothing, a quote in new words, some of it set aside, all of it withdrawn, or advice back again. */
-  strategy: "untouched" | "stands" | "trimmed" | "withdrawn" | "restored"
+/** What a correction did: nothing, put a quote in new words, took something that rested on the line, or brought it back. */
+export type Effect = "untouched" | "stands" | "trimmed" | "restored"
+export type Edited = { review: Effect; strategy: Effect | "withdrawn" }
+
+function effectOnReview(turn: Turn, before: Review, after: Review): Effect {
+  const [had, has] = [before.outdated ?? [], after.outdated]
+  if (has.some((id) => !had.includes(id))) return "trimmed"
+  if (has.length < had.length) return "restored"
+  return turn.id in after.judged && after.judged[turn.id] !== fingerprint(turn) && !has.includes(turn.id) ? "stands" : "untouched"
 }
 
-const effectOn = (turnId: string, before: Strategy | null, after: Strategy | null): Edited["strategy"] => {
+const effectOnStrategy = (turnId: string, before: Strategy | null, after: Strategy | null): Edited["strategy"] => {
   if (!before || !after || (after.withdrawn && before.withdrawn)) return "untouched"
   if (after.withdrawn) return "withdrawn"
   if (before.withdrawn || after.setAside.length < before.setAside.length) return "restored"
@@ -172,7 +181,7 @@ export function editTurn(ctx: Ctx, callId: string, turnId: string, change: TurnE
       ...before, text: text ?? before.text, speaker, speakerConfidence: change.speaker ? "high" : before.speakerConfidence, otherLabel: speaker === "other" ? change.otherLabel ?? before.otherLabel : null,
       unclear: /\[unclear/i.test(text ?? before.text), overlap: /\[overlap/i.test(text ?? before.text),
     }
-    if (after.text === before.text && after.speaker === before.speaker && after.otherLabel === before.otherLabel) return ok({ changed: [], strategy: "untouched" as const })
+    if (after.text === before.text && after.speaker === before.speaker && after.otherLabel === before.otherLabel) return ok({ review: "untouched" as const, strategy: "untouched" as const })
 
     const turns = b.transcript.turns.map((t) => (t.id === turnId ? after : t))
     const transcript: Transcript = { ...b.transcript, id: ctx.id("transcript"), revision: b.transcript.revision + 1, origin: "manual_edit", turns, unclearCount: turns.filter((t) => t.unclear).length, ...ctx.stamp() }
@@ -183,14 +192,11 @@ export function editTurn(ctx: Ctx, callId: string, turnId: string, change: TurnE
 
     if (!b.review) {
       await ctx.write([...ops, put("calls", { ...b.call, latestTranscriptId: transcript.id, updatedAt: ctx.now() })])
-      return ok({ changed: [], strategy: "untouched" as const })
+      return ok({ review: "untouched" as const, strategy: "untouched" as const })
     }
-    // Stale is worked out from what the review relied on, so putting a line back makes the review current again.
-    const changed = changedTurns(b.review, transcript)
-    const event: CallEvent | undefined = b.call.status === "reviewed" && changed.length ? "edit_transcript" : b.call.status === "stale" && !changed.length ? "undo_edit" : undefined
-    const saved = await reviewOps(ctx, { ...b, transcript, review: b.review, ...(event ? { event } : {}) })
+    const saved = await reviewOps(ctx, { ...b, transcript, review: b.review })
     await ctx.write([...ops, ...saved.ops])
-    return ok({ changed, strategy: effectOn(turnId, b.strategy, saved.strategy) })
+    return ok({ review: effectOnReview(after, b.review, saved.review), strategy: effectOnStrategy(turnId, b.strategy, saved.strategy) })
   })
 }
 
@@ -209,7 +215,7 @@ export function recordCheck(ctx: Ctx, callId: string, turnId: string, result: "c
     if (b.review && result === "confirmed") {
       const heard = how === "audio" ? "You listened and the words are right. Was the claim true?" : "You confirmed the words without the recording. Was the claim true?"
       const flags = b.review.flags.map((f): IntegrityFlag =>
-        f.state === "needs_audio_check" && f.evidence.some((e) => e.turnId === turnId) ? { ...f, state: "needs_source", history: [...f.history, { state: "needs_source", at: ctx.now(), reason: heard }] } : f)
+        f.state === "needs_audio_check" && f.evidence.some((e) => e.turnId === turnId) ? { ...f, state: "needs_source", decision: decisionNow(f, "needs_source", null, b.transcript.turns), history: [...f.history, { state: "needs_source", at: ctx.now(), reason: heard }] } : f)
       ops.push(...(await reviewOps(ctx, { ...b, review: { ...b.review, flags } })).ops)
     }
     await ctx.write(ops)
@@ -243,13 +249,31 @@ export async function swapAllSpeakers(ctx: Ctx, callId: string): Promise<Result<
     const swap: Partial<Record<Speaker, Speaker>> = { counsellor: "learner", learner: "counsellor" }
     const transcript: Transcript = { ...b.transcript, id: ctx.id("transcript"), revision: b.transcript.revision + 1, origin: "manual_edit", turns: b.transcript.turns.map((t) => ({ ...t, speaker: swap[t.speaker] ?? t.speaker })), ...ctx.stamp() }
     if (!b.review) await ctx.write([put("transcripts", transcript), put("calls", { ...b.call, latestTranscriptId: transcript.id, updatedAt: ctx.now() })])
-    else {
-      const changed = changedTurns(b.review, transcript)
-      const event: CallEvent | undefined = b.call.status === "reviewed" && changed.length ? "edit_transcript" : b.call.status === "stale" && !changed.length ? "undo_edit" : undefined
-      await ctx.write([put("transcripts", transcript), ...(await reviewOps(ctx, { ...b, transcript, review: b.review, ...(event ? { event } : {}) })).ops])
-    }
+    else await ctx.write([put("transcripts", transcript), ...(await reviewOps(ctx, { ...b, transcript, review: b.review })).ops])
     return ok(null)
   })
+}
+
+/**
+ * Once after an update: reviews that an earlier version cut back for a small fix are worked out again by today's rules.
+ * Returns how many are whole again.
+ */
+export async function bringUpToDate(ctx: Ctx): Promise<number> {
+  if ((await loadSettings(ctx)).reviewRules >= REVIEW_RULES) return 0
+  let whole = 0
+  for (const { id, latestReviewId } of await ctx.db.all<Call>("calls")) {
+    if (!latestReviewId || !(await ctx.db.get<Review>("reviews", latestReviewId))?.stale) continue
+    await ctx.exclusive(async () => {
+      const call = await ctx.db.get<Call>("calls", id)
+      const evidence = call && (await evidenceOfCall(ctx, call))
+      if (!evidence) return
+      const saved = await reviewOps(ctx, { ...evidence, learner: await getLearner(ctx, call.learnerId) })
+      await ctx.write(saved.ops)
+      if (!saved.review.stale) whole++
+    })
+  }
+  await saveSettings(ctx, { reviewRules: REVIEW_RULES })
+  return whole
 }
 
 // ---------------------------------------------------------------- The call itself

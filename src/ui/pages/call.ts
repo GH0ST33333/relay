@@ -3,7 +3,7 @@ import { showDateTime, showDuration } from "../../domain/time"
 import { purposeOf } from "../../domain/review"
 import { rolesOk } from "../../domain/score"
 import { verificationQueue } from "../../domain/validate/queue"
-import type { CallPurpose, Evidence, ExchangeStage } from "../../domain/types"
+import type { CallPurpose, Evidence, ExchangeStage, Turn } from "../../domain/types"
 import { callView, confirmSpeakers, linkLearner, setPurpose, swapAllSpeakers, updateCall, type CallView } from "../../services/calls"
 import { BACKUP_NOTE, planCallDeletion, runDeletion } from "../../services/deletion"
 import { getLearner, learnerRows, newLearner } from "../../services/learners"
@@ -11,7 +11,7 @@ import { wrongRecording } from "../../services/review"
 import type { App } from "../app"
 import { banner, button, confirmDialog, humanise, integrityChip, learnerName, scoreText, select } from "../components/common"
 import { exchangePanel, lastResult, resultPanel } from "../components/exchange"
-import { quotes } from "../components/evidence"
+import { atTimes, quotes } from "../components/evidence"
 import { transcriptPane } from "../components/transcript"
 import { h } from "../dom"
 import { checkTab, flagsTab, learnerTab, promisesTab, questionsTab, rawTab, scoresTab, strategistTab } from "./call-tabs"
@@ -84,8 +84,13 @@ async function noticesFor(app: App, v: CallView): Promise<HTMLElement[]> {
     list.push(banner(sure ? "Check that the speaker labels are right." : "Gemini wasn't sure who is speaking, so there are no scores until you confirm.",
       button("Speakers are right", () => void app.act(() => confirmSpeakers(app.ctx, v.call.id), "Speakers confirmed."), "main"), button("Swap you and the learner", () => void app.act(() => swapAllSpeakers(app.ctx, v.call.id)))))
   }
-  if (v.review?.stale) list.push(banner("You corrected a line this review relied on. Whatever depended on it has been removed. Gemini can judge the corrected transcript again.", button("Ask for a new review", () => { app.view.set(`stage:${v.call.id}`, v.transcript?.speakerConfirmed ? "review_text" : "review"); void app.render() })))
+  if (v.review?.stale) list.push(banner(outdatedNote(v.review.outdated ?? [], v.transcript?.turns ?? []), button("Ask for a new review", () => { app.view.set(`stage:${v.call.id}`, v.transcript?.speakerConfirmed ? "review_text" : "review"); void app.render() })))
   return list
+}
+
+function outdatedNote(lines: readonly string[], turns: readonly Turn[]): string {
+  const which = lines.length > 3 ? `${lines.length} lines this review relied on` : lines.length ? `what was said at ${atTimes(lines.join(", "), turns)}, and this review relied on it` : "a line this review relied on"
+  return `You corrected ${which}. What no longer holds has been removed. Gemini can judge the corrected transcript again.`
 }
 
 async function linkBanner(app: App, v: CallView): Promise<HTMLElement> {

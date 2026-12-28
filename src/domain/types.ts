@@ -253,7 +253,11 @@ export type IntegrityFlag = {
   state: FlagState
   /** added (§9.4): "each with a dated reason". */
   history: { state: FlagState; at: string; reason: string }[]
+  /** added: what I settled about it. Missing on flags saved before Relay kept this. */
+  decision?: FlagDecision | null
 }
+/** Stands while its lines still say the same (§9.4), so it holds them as they read when I decided. */
+export type FlagDecision = { state: FlagState; myVerdict: IntegrityFlag["myVerdict"]; lines: { turnId: string; speaker: Speaker; text: string }[] }
 
 export type DecisiveMoment = { turnId: string; direction: "up" | "down"; summary: string; evidence: Evidence[] }
 export type OpennessPoint = { turnId: string; value: -2 | -1 | 0 | 1 | 2; cause: string | null }
@@ -360,14 +364,19 @@ export type Review = Stamped & {
   computed: ComputedScores
   validation: ValidationReport
   detectorCandidates: DetectorCandidate[]
+  /** A correction changed something it rested on, so Gemini should judge it again. A small fix to the wording doesn't (§5.3). */
   stale: boolean
+  /** added: the corrected lines it no longer counts on. */
+  outdated: string[]
+  /** added: my verdicts by moment, including moments a correction has hidden for now. */
+  momentVerdicts: Record<string, "agree" | "disagree">
   /** added: §6.4 has it, §5.4 doesn't. */
   learnerGoal: LearnerGoal | null
   /** added */
   metrics: CallMetrics
   /** added */
   source: ReviewSource
-  /** added: fingerprint of each cited turn as Gemini judged it, so "stale" is worked out and undoing an edit clears it. */
+  /** added: fingerprint of each cited turn as Gemini judged it, to find the revision it was judged on. */
   judged: Record<string, string>
   /** added: format problems found when the answer was read, kept so the report survives a re-check. */
   formatReport: { fixes: ReportLine[]; rejections: ReportLine[] }
@@ -775,6 +784,8 @@ export type Settings = Stamped & {
   lastBackupAt: string | null
   /** Added. The Gemini model I last said I used, so I don't have to type it for every call (§3.3). */
   geminiModel: string
+  /** Added. Which version of the rules the saved reviews were worked out with. */
+  reviewRules: number
 }
 
 export type RubricVersion = Stamped & {

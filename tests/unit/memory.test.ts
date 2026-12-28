@@ -1,7 +1,7 @@
 import { describe, test } from "node:test"
 import assert from "node:assert/strict"
 import { deepCopy, EMAIL, PHONE } from "./helpers"
-import { callRecord, edited, evidenceOf, run, sample, tiny, type Run } from "./pipeline"
+import { callRecord, decided, edited, evidenceOf, run, sample, tiny, type Run } from "./pipeline"
 import { packMemory } from "../../src/domain/memory/budget"
 import { draftLesson, pickLessons, similarLesson, speakerLesson } from "../../src/domain/memory/lessons"
 import { describe as describeCall, findSimilar, similarity, wordsIn, type Candidate, type LibraryCall } from "../../src/domain/memory/similarity"
@@ -64,7 +64,7 @@ describe("similar calls (§11.3)", () => {
     excluded.evidence.call.excludeFromStats = true
     const found = findSimilar(about({ callId: "me", learnerId: "l0" }), [candidate("a", "l1"), candidate("same", "l0"), candidate("f", "l2", { run: flagged }), candidate("st", "l3", { run: stale }), excluded])
     assert.deepEqual(found.map((e) => e.callId), ["a"])
-    const disputed = { ...flagged, review: { ...flagged.review, flags: flagged.review.flags.map((f) => ({ ...f, state: "disputed" as const })) } }
+    const disputed = decided(flagged, "disputed")
     assert.deepEqual(findSimilar(about({ callId: "me", learnerId: "l0" }), [candidate("f", "l2", { run: disputed })]).map((e) => e.callId), ["f"])
   })
   test("a converted call of the same kind ranks above a different kind", () => {

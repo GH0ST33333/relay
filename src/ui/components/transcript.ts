@@ -46,12 +46,17 @@ function line(app: App, v: CallView, turn: Turn): HTMLElement {
     app.writable && h("button", { type: "button", class: "turn__edit", on: { click: () => { app.view.set("editing", turn.id); void app.render().then(() => document.getElementById("edit-words")?.focus()) } } }, "Fix", spoken(` the line at ${showClock(turn.startMs)}`)))
 }
 
-const TO_STRATEGY: Record<Edited["strategy"], string> = {
-  untouched: "", stands: "The strategy stays.", trimmed: "The strategy stays, without the advice this line no longer supports.", withdrawn: "The strategy quoted this line, so its advice has been withdrawn.",
-  restored: "The strategy has its advice back.",
+const KEPT = { stands: "in your words", trimmed: "without what this line no longer supports" } as const
+/** What a correction changed, in one message: "Saved. The review and the strategy stay, in your words." */
+export function fixSaved({ review, strategy }: Edited, first = "Saved."): string {
+  const say = (what: string, effect: Edited["strategy"], many = false) => {
+    if (effect === "untouched") return ""
+    if (effect === "withdrawn") return "The strategy quoted this line, so its advice has been withdrawn."
+    return effect === "restored" ? `${what} ${many ? "have" : "has"} everything back.` : `${what} ${many ? "stay" : "stays"}, ${KEPT[effect]}.`
+  }
+  const rest = review === strategy ? [say("The review and the strategy", review, true)] : [say("The review", review), say("The strategy", strategy)]
+  return [first, ...rest].filter(Boolean).join(" ")
 }
-/** What a correction changed, in one message. */
-export const fixSaved = ({ changed, strategy }: Edited, first = "Saved.") => [first, changed.length ? "The review has been checked again." : "", TO_STRATEGY[strategy]].filter(Boolean).join(" ")
 
 function editor(app: App, v: CallView, turn: Turn): HTMLElement {
   const words = draft(h("textarea", { id: "edit-words", rows: 3, "aria-label": "Words", value: turn.text }))

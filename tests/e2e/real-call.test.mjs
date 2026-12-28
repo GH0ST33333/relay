@@ -128,12 +128,12 @@ test("a fresh call: import, copy, paste, repair, correct, plan, lock, back up, r
       await page.locator(".turn--editing").waitFor({ state: "detached" })
     }
     await flip("counsellor")
-    await page.getByText("You corrected a line this review relied on").waitFor()
+    await page.getByText("and this review relied on it").waitFor()
     // The move is still there, but nobody but me answered it, so it can't count for more than 2 (§9.3).
     assert.match(await page.locator(".ratings > li", { hasText: "Learner-voiced plan" }).innerText(), /2 of 4/)
     await shot(page, "10-role-changed")
     await flip("learner")
-    await page.getByText("You corrected a line this review relied on").waitFor({ state: "detached" })
+    await page.getByText("and this review relied on it").waitFor({ state: "detached" })
     assert.deepEqual(await page.locator(".ratings").allInnerTexts(), before)
   })
 

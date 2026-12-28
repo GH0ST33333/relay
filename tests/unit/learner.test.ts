@@ -136,15 +136,16 @@ describe("hypotheses (§10.3)", () => {
     assert.equal(only(calls, mark("retired"))?.status, "retired")
     assert.deepEqual([only(calls, mark("confirmed"))?.status, only(calls, mark("confirmed"))?.confirmedBy], ["confirmed", "me"])
   })
-  test("my mark stays on the guess I put it on when a fix removes the one beside it", () => {
+  test("my mark stays on the guess I put it on when a new review drops the one beside it", () => {
     const s = sample("F11")
     const r = run(s)
-    const reword = (text: string) => evidenceOf(s, edited(r, (t) => (t.id === "t006" ? { ...t, text } : t)), r)
+    const calmer = deepCopy(s)
+    calmer.review.learner.fear = null
     const mark = (records: typeof NOTHING) => ({ ...records, hypotheses: records.hypotheses.map((h) => (/comfortably afford/.test(h.statement) ? { ...h, mine: { status: "retired" as const, statement: null } } : h)) })
     const statuses = (records: typeof NOTHING) => records.hypotheses.filter((h) => /EMI/.test(h.statement)).map((h) => [h.statement, h.status, h.mine?.status ?? null]).sort()
     const both = mark(project([evidenceOf(s, r)]))
-    // The review drops its guess, because the words it quoted changed. The strategy's own guess stands.
-    const after = project([reword("EMI ka problem hai. Bas exam dates pehle pata honi chahiye.")], both)
+    // Asked again, the review no longer names a fear. The strategy's own guess stands.
+    const after = project([evidenceOf(calmer)], both)
     assert.deepEqual(statuses(after), [["Can't comfortably afford the EMI", "retired", "retired"], ["Worried about affording the EMI", "retired", null]])
     assert.deepEqual(project([evidenceOf(s, r)], after).hypotheses.map((h) => h.id).sort(), both.hypotheses.map((h) => h.id).sort())
   })
@@ -211,14 +212,14 @@ describe("F11. The advice changes when one word is fixed", () => {
     assert(!brief.read.some((l) => /EMI|afford/i.test(l.text)))
     assert(brief.read.some((l) => /Exams will clash/.test(l.text)), "the exam guess still has its quotes")
   })
-  test("any other small fix leaves the brief as it was, and the guess in my words", () => {
+  test("any other small fix leaves the brief as it was, and the guesses in my words", () => {
     const reworded = edited(r, (t) => (t.id === "t006" ? { ...t, text: "EMI ka problem hai. Bas exam dates pehle pata honi chahiye." } : t))
     const c = [evidenceOf(s, reworded, r)]
     const records = project(c, before)
     const brief = buildBrief({ learner: learnerRecord(), calls: c, records, now: at("2026-12-16T19:00:00+05:30") })
     assert.match(brief.ask?.text ?? "", /Monthly/)
     assert.match(brief.opener?.text ?? "", /EMI/)
-    assert.deepEqual(records.hypotheses.find((h) => /comfortably afford/.test(h.statement))?.evidence.map((e) => e.quote), ["EMI ka problem hai"])
+    for (const guess of [/comfortably afford/, /Worried about affording/]) assert.deepEqual(records.hypotheses.find((h) => guess.test(h.statement))?.evidence.map((e) => e.quote), ["EMI ka problem hai"], String(guess))
   })
   test("running it again doesn't shrink the number twice, and undoing the fix restores everything", () => {
     assert.deepEqual(project(calls, after), after)

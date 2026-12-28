@@ -4,7 +4,7 @@ import { rolesOk, recordOk, computeScores } from "./score"
 import { DETECTOR_VERSION } from "./detect/detectors"
 import { computeMetrics } from "./detect/metrics"
 import { ANSWER_SCHEMA_VERSION } from "./validate/schema"
-import { citedTurns, deriveReview } from "./validate/review"
+import { citedTurns, deriveReview, type MomentVerdicts } from "./validate/review"
 import type { Call, CallPurpose, CallSummary, ComputedScores, Finding, Review, Rubric, Transcript, Turn } from "./types"
 import { SCHEMA_VERSION } from "./types"
 
@@ -18,6 +18,8 @@ export type ReviewIdentity = Pick<Review, "id" | "callId" | "packetId" | "route"
 
 export type ReviewInputs = {
   transcript: Transcript
+  /** The revision Gemini judged. Null if it can't be found: then any change to a cited line counts against the review. */
+  judged: Pick<Transcript, "turns"> | null
   rubric: Rubric
   call: Pick<Call, "startedAt" | "purposeOverride">
   learnerNames: readonly string[]
@@ -29,17 +31,28 @@ export function judgedFrom(review: Pick<Review, "source">, transcript: Pick<Tran
   return Object.fromEntries(transcript.turns.filter((t) => cited.has(t.id)).map((t) => [t.id, fingerprint(t)]))
 }
 
+/** Whether every cited line reads here exactly as Gemini judged it. */
+export function isAsJudged({ judged }: Pick<Review, "judged">, { turns }: Pick<Transcript, "turns">): boolean {
+  const prints = new Map(turns.filter((t) => t.id in judged).map((t) => [t.id, fingerprint(t)]))
+  return Object.entries(judged).every(([id, print]) => prints.get(id) === print)
+}
+
 /** Cited turns that no longer say what Gemini judged. */
 export const changedTurns = (review: Pick<Review, "judged">, transcript: Pick<Transcript, "turns">) =>
   transcript.turns.filter((t) => t.id in review.judged && review.judged[t.id] !== fingerprint(t)).map((t) => t.id)
 
 export function assembleReview(identity: ReviewIdentity, inputs: ReviewInputs, previous: Review | null): Review {
   const { transcript, rubric, call, learnerNames, now } = inputs
-  const { review, report } = deriveReview(identity.source, {
-    callId: identity.callId, transcript, rubric, learnerNames, callStartedAt: call.startedAt, now,
-    decided: { ratings: previous?.ratings ?? [], flags: previous?.flags ?? [], moments: previous?.moments ?? [] },
+  const momentVerdicts = verdictsIn(previous)
+  const { review, report, outdated } = deriveReview(identity.source, {
+    callId: identity.callId, transcript, judged: inputs.judged ?? transcript, rubric, learnerNames, callStartedAt: call.startedAt, now,
+    decided: { ratings: previous?.ratings ?? [], flags: previous?.flags ?? [], moments: momentVerdicts },
   })
   const judged = previous?.judged ?? judgedFrom(identity, transcript)
+  const changed = changedTurns({ judged }, transcript)
+  // Who said a line matters whatever it says, so changing that always asks for another look.
+  const spoke = new Map(inputs.judged?.turns.map((t) => [t.id, t.speaker]))
+  const lost = inputs.judged ? transcript.turns.filter((t) => outdated.has(t.id) || (changed.includes(t.id) && spoke.get(t.id) !== t.speaker)).map((t) => t.id) : changed
   const roles = rolesOk(transcript)
   const { reviewerPrompt, strategistPrompt, ...kept } = identity
   const validation = report.toReport(previous?.validation.repairMessage ?? null)
@@ -55,11 +68,23 @@ export function assembleReview(identity: ReviewIdentity, inputs: ReviewInputs, p
     computed: computeScores({ purpose: call.purposeOverride ?? review.purpose, ratings: review.ratings, flags: review.flags, rolesOk: roles, recordOk: recordOk(transcript) }, rubric),
     validation,
     strategistPlanId: previous?.strategistPlanId ?? null,
-    stale: changedTurns({ judged }, transcript).length > 0,
+    stale: lost.length > 0,
+    outdated: lost,
+    momentVerdicts,
     judged,
     updatedAt: now,
     schemaVersion: SCHEMA_VERSION,
   }
+}
+
+/** A moment I can see says what I think of it now. One that is hidden keeps what I said before. */
+export function verdictsIn(previous: Review | null): MomentVerdicts {
+  const kept = { ...previous?.momentVerdicts }
+  for (const m of previous?.moments ?? []) {
+    if (m.myVerdict) kept[m.id] = m.myVerdict
+    else delete kept[m.id]
+  }
+  return kept
 }
 
 /** Runs the checks again on the same answer: after a correction, an override, a flag decision or new rubric weights. */

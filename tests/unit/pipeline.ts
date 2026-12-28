@@ -7,9 +7,10 @@ import { checkIdentity, parseParts } from "../../src/domain/packet/parse"
 import { assembleReview, fingerprint, recompute } from "../../src/domain/review"
 import { readReviewBody, readStrategyBody, readTranscriptBody } from "../../src/domain/validate/answer"
 import { Reporter } from "../../src/domain/validate/report"
+import { decisionNow } from "../../src/domain/validate/review"
 import { checkStrategy } from "../../src/domain/validate/strategy"
 import { buildTranscript } from "../../src/domain/validate/transcript"
-import { SCHEMA_VERSION, type ContactState, type Review, type Rubric, type Transcript, type Turn } from "../../src/domain/types"
+import { SCHEMA_VERSION, type ContactState, type IntegrityFlag, type Review, type Rubric, type Transcript, type Turn } from "../../src/domain/types"
 import { sampleAnswer, SAMPLES, strategyOf, type Sample } from "../../src/services/samples"
 
 const loaded = loadRubric(rubricFile)
@@ -34,7 +35,7 @@ export const sample = (id: string): Sample => {
 export const envelopeFor = (s: Sample) => ({ packetId: `pkt_${s.id}`, callId: `cal_${s.id}`, step: "review_with_transcript", sourceRevision: 0, promptVersion: "reviewer.v5", rubricVersion: rubric.version })
 export const OPEN: ContactState = { state: "open", channel: null, since: "2026-12-01T00:00:00+05:30", source: "me", resumeAt: null }
 
-export type Run = { transcript: Transcript; review: Review; transcriptReport: Reporter }
+export type Run = { transcript: Transcript; review: Review; transcriptReport: Reporter; judged?: Transcript }
 
 export function run(s: Sample, options: { text?: string; now?: string } = {}): Run {
   const now = options.now ?? s.call.startedAt
@@ -52,16 +53,21 @@ export function run(s: Sample, options: { text?: string; now?: string } = {}): R
   const { source, found } = readReviewBody(value.review, built.gMap)
   const review = assembleReview(
     { id: `rev_${s.id}`, callId: envelope.callId, packetId: envelope.packetId, route: "gemini_app", model: null, source, formatReport: found, createdAt: now, reviewerPrompt: "reviewer.v5", strategistPrompt: null },
-    { transcript, rubric, call: { startedAt: s.call.startedAt, purposeOverride: null }, learnerNames: s.call.name ? [s.call.name] : [], now }, null,
+    { transcript, judged: transcript, rubric, call: { startedAt: s.call.startedAt, purposeOverride: null }, learnerNames: s.call.name ? [s.call.name] : [], now }, null,
   )
   return { transcript, review, transcriptReport }
 }
 
-/** The same call after an edit to the transcript, checked again on the same answer. */
+/** The same call after an edit to the transcript, checked again on the same answer. `judged` is kept from the first run. */
 export function edited(r: Run, change: (t: Turn) => Turn, now = r.review.updatedAt): Run {
+  const judged = r.judged ?? r.transcript
   const transcript = { ...r.transcript, id: `${r.transcript.id}b`, revision: r.transcript.revision + 1, origin: "manual_edit" as const, turns: r.transcript.turns.map(change) }
-  return { ...r, transcript, review: recompute(r.review, { transcript, rubric, call: { startedAt: r.review.createdAt, purposeOverride: null }, learnerNames: [], now }) }
+  return { ...r, transcript, judged, review: recompute(r.review, { transcript, judged, rubric, call: { startedAt: r.review.createdAt, purposeOverride: null }, learnerNames: [], now }) }
 }
+
+/** My decision on some flags, recorded the way the app does. */
+export const decided = (r: Run, state: "confirmed" | "disputed", which: (f: IntegrityFlag) => boolean = () => true): Run =>
+  ({ ...r, review: { ...r.review, flags: r.review.flags.map((f) => (which(f) ? { ...f, state, myVerdict: state, decision: decisionNow(f, state, state, r.transcript.turns) } : f)) } })
 
 export function strategy(s: Sample, r: Run, contact: ContactState = OPEN, now = Date.parse(s.call.startedAt)) {
   const { body, found } = readStrategyBody(strategyOf(s))

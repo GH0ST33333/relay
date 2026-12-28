@@ -1,6 +1,7 @@
 import "fake-indexeddb/auto"
 import { describe, test } from "node:test"
 import assert from "node:assert/strict"
+import { deepCopy } from "./helpers"
 import { sample } from "./pipeline"
 import { confirmSpeakers, editTurn, linkLearner, recordCheck, setPurpose, swapAllSpeakers, updateCall } from "../../src/services/calls"
 import { decideFlag, markCopied, overrideRating, preparePacket, wrongRecording } from "../../src/services/review"
@@ -36,7 +37,7 @@ describe("my corrections (§5.11, §7.5, §9.5, F11)", () => {
     const { ctx, id, learner } = await planned()
     const before = await view(ctx, id)
     assert.match((await learner()).brief.ask?.text ?? "", /Monthly/)
-    assert.deepEqual(good(await editTurn(ctx, id, "t006", { text: NAHI }, "audio")), { changed: ["t006"], strategy: "trimmed" })
+    assert.deepEqual(good(await editTurn(ctx, id, "t006", { text: NAHI }, "audio")), { review: "trimmed", strategy: "trimmed" })
     const v = await view(ctx, id)
     assert.deepEqual([v.call.status, v.review?.stale, v.strategy?.withdrawn, v.strategy?.setAside.length, v.transcript?.revision, v.checks[0]?.how], ["stale", true, null, 9, 2, "audio"])
     assert.deepEqual({ ...v.plan, updatedAt: "" }, { ...before.plan, updatedAt: "" }, "what Gemini wrote is never changed")
@@ -44,7 +45,7 @@ describe("my corrections (§5.11, §7.5, §9.5, F11)", () => {
     const lv = await learner()
     assert.deepEqual([lv.brief.ask, lv.brief.opener], [null, null])
     assert.equal(lv.records.hypotheses.find((h) => /EMI/.test(h.statement))?.status, "contradicted")
-    assert.deepEqual(good(await editTurn(ctx, id, "t006", { text: HAI })), { changed: [], strategy: "restored" })
+    assert.deepEqual(good(await editTurn(ctx, id, "t006", { text: HAI })), { review: "restored", strategy: "restored" })
     const back = await view(ctx, id)
     assert.deepEqual([back.call.status, back.review?.stale, back.transcript?.revision], ["reviewed", false, 3])
     assert.deepEqual(back.strategy, before.strategy)
@@ -55,9 +56,10 @@ describe("my corrections (§5.11, §7.5, §9.5, F11)", () => {
   test("a small fix leaves the strategy and the brief standing, fix after fix", async () => {
     const { ctx, id, learner } = await planned()
     const before = (await learner()).brief
-    assert.deepEqual(good(await editTurn(ctx, id, "t006", { text: "EMI ka problem hai. Bas exam dates pehle pata honi chahiye." })), { changed: ["t006"], strategy: "stands" })
-    assert.deepEqual(good(await editTurn(ctx, id, "t002", { text: "Exam ke time bhi shift change karna padega?" })), { changed: ["t002", "t006"], strategy: "stands" })
-    assert.deepEqual(good(await editTurn(ctx, id, "t009", { text: "Calendar ko bhi ab aapki shift poochni padegi." })).strategy, "untouched", "it doesn't quote that line")
+    const both = { review: "stands", strategy: "stands" }
+    assert.deepEqual(good(await editTurn(ctx, id, "t006", { text: "EMI ka problem hai. Bas exam dates pehle pata honi chahiye." })), both)
+    assert.deepEqual(good(await editTurn(ctx, id, "t002", { text: "Exam ke time bhi shift change karna padega?" })), both)
+    assert.deepEqual(good(await editTurn(ctx, id, "t009", { text: "Calendar ko bhi ab aapki shift poochni padegi." })), { review: "untouched", strategy: "untouched" }, "neither quotes that line")
     const { brief, records } = await learner()
     assert.deepEqual([brief.ask, brief.opener, brief.avoid], [before.ask, before.opener, before.avoid])
     assert.deepEqual(records.hypotheses.find((h) => /comfortably afford/.test(h.statement))?.evidence.map((e) => e.quote), ["EMI ka problem hai"])
@@ -74,11 +76,13 @@ describe("my corrections (§5.11, §7.5, §9.5, F11)", () => {
     assert.equal(good(await editTurn(ctx, id, "t006", { speaker: "learner" })).strategy, "restored")
     assert.equal((await view(ctx, id)).strategy?.withdrawn, null)
   })
-  test("a guess I dropped stays dropped when a fix removes the one beside it", async () => {
+  test("a guess I dropped stays dropped when a new review drops the one beside it", async () => {
     const { ctx, id, l, learner } = await planned()
     const mine = (await learner()).records.hypotheses.find((h) => /comfortably afford/.test(h.statement))
     await setHypothesis(ctx, l.id, mine!.id, { status: "retired", statement: null })
-    good(await editTurn(ctx, id, "t006", { text: "EMI ka problem hai. Bas exam dates pehle pata honi chahiye." }))
+    const calmer = deepCopy(sample("F11"))
+    calmer.review.learner.fear = null
+    await exchange(ctx, id, calmer, "review_text")
     const { brief, records } = await learner()
     assert.deepEqual(records.hypotheses.filter((h) => /comfortably afford/.test(h.statement)).map((h) => [h.id, h.status]), [[mine!.id, "retired"]])
     assert(!brief.read.some((x) => /afford/.test(x.text)))
