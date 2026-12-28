@@ -455,6 +455,9 @@ export const HYPOTHESIS_KINDS: readonly HypothesisKind[] = [
   "motive", "fear", "decision_maker", "constraint", "objection_next", "awareness_stage",
 ]
 
+/** Kinds that name a worry, so "X isn't the problem" can contradict them. Wanting something isn't undone that way. */
+export const WORRY_KINDS: readonly HypothesisKind[] = ["fear", "constraint", "objection_next"]
+
 export type HypothesisStatus = "candidate" | "supported" | "confirmed" | "contradicted" | "retired"
 
 export type HypothesisEvidence = { callId: string; turnId: string; quote: string; direction: "supports" | "contradicts" }
@@ -543,9 +546,7 @@ export type StrategistPlan = Stamped & {
   packetId: string
   transcriptRevision: number
   validation: ValidationReport
-  /** added: a line it relies on has changed, so its advice is withdrawn until redone (§7.5). */
-  stale: boolean
-  /** added: fingerprint of each line it relies on, so undoing a correction brings the advice back. */
+  /** added: fingerprint of each line it quotes, as it was then. What still stands after a fix is in domain/strategy.ts. */
   judged: Record<string, string>
   model: string | null
 }

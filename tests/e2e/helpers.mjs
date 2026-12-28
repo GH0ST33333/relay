@@ -126,6 +126,15 @@ export async function importRecording(page, path) {
 /** Nothing I clicked is still being saved. */
 export const settled = (page) => page.locator("body:not([aria-busy])").waitFor()
 
+/** Corrects the words of one line, in the transcript itself. */
+export async function fixLine(page, turnId, words) {
+  await page.locator(`#turn-${turnId}`).getByRole("button", { name: /Fix/ }).click()
+  await page.locator("#edit-words").fill(words)
+  await click(page.locator(`#turn-${turnId}`), "Save")
+  await page.locator("#edit-words").waitFor({ state: "detached" })
+  await settled(page)
+}
+
 /** What I'd do by hand: copy the message, and read it from the clipboard. */
 export async function copyMessage(page) {
   const code = await page.locator(".sharing dd.time").innerText()

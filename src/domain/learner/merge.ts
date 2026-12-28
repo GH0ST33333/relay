@@ -1,10 +1,12 @@
 /** Part 10. Rebuilds a learner's records from every accepted review, in call order, and keeps the edits I made by hand. */
-import type { Call, LearnerHypothesis, PromiseRecord, Question, Review, StrategistPlan, Transcript } from "../types"
+import type { Strategy } from "../strategy"
+import type { Call, LearnerHypothesis, PromiseRecord, Question, Review, Transcript } from "../types"
 import { mergeHypotheses } from "./hypotheses"
 import { mergePromises } from "./promises"
 import { mergeQuestions, type UnsureQuestion } from "./questions"
 
-export type CallEvidence = { call: Call; review: Review; transcript: Transcript; plan: StrategistPlan | null }
+/** `strategy` is what stands of it today, never the saved plan, so nothing built on words I corrected gets in here. */
+export type CallEvidence = { call: Call; review: Review; transcript: Transcript; strategy: Strategy | null }
 export type LearnerRecords = { questions: Question[]; promises: PromiseRecord[]; hypotheses: LearnerHypothesis[] }
 
 export const whenOf = (call: Pick<Call, "startedAt" | "createdAt">) => call.startedAt ?? call.createdAt

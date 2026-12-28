@@ -15,7 +15,7 @@ const about = (more: Partial<LibraryCall> = {}): LibraryCall => ({ callId: "x", 
 function candidate(id: string, learnerId: string, more: Partial<Candidate> & { sample?: Sample; run?: Run; like?: Partial<LibraryCall> } = {}): Candidate {
   const s = more.sample ?? sample("F02")
   const r = more.run ?? run(s)
-  return { about: about({ callId: id, learnerId, ...more.like }), evidence: { ...evidenceOf(s, r, false), call: callRecord(id, s.call.startedAt, { learnerId }) }, outcome: "converted", hide: [], ...("outcome" in more ? { outcome: more.outcome } : {}), ...(more.hide ? { hide: more.hide } : {}) } as Candidate
+  return { about: about({ callId: id, learnerId, ...more.like }), evidence: { ...evidenceOf(s, r), strategy: null, call: callRecord(id, s.call.startedAt, { learnerId }) }, outcome: "converted", hide: [], ...("outcome" in more ? { outcome: more.outcome } : {}), ...(more.hide ? { hide: more.hide } : {}) } as Candidate
 }
 
 describe("lessons (§11.2)", () => {

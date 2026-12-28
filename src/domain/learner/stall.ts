@@ -54,7 +54,6 @@ export function findStall(input: {
   const open = input.questions.filter(isOpenQuestion).sort((a, b) => b.mentions.length - a.mentions.length)[0]
   const owed = input.promises.filter((p) => p.owner === "counsellor" && p.basis === "promise" && ["proposed", "agreed", "overdue"].includes(promiseStateNow(p, input.now)))
   const reason = [...input.outcomes].filter((o) => o.reason).at(-1)
-  const plan = last.plan && !last.plan.stale ? last.plan : null
 
   const misses = [
     ...(open ? [`"${open.quote}" is still open${open.mentions.length > 1 ? ` after ${open.mentions.length} calls` : ""}`] : []),
@@ -67,7 +66,7 @@ export function findStall(input: {
     firstUnanswered: open ? { ...open.firstAsked, quote: open.quote } : null,
     owed: owed.map((p) => ({ text: p.action, ref: p.source })),
     since: input.outcomes.filter((o) => Date.parse(o.at) > Date.parse(whenOf(last.call))).map((o) => `Marked ${o.stage.replaceAll("_", " ")}${o.reason ? `: ${o.reason}` : ""}`),
-    alternative: reason?.reason ?? plan?.stall.alternativeExplanation ?? null,
+    alternative: reason?.reason ?? last.strategy?.stall.alternativeExplanation ?? null,
     label,
     verdict: misses.length ? `Worth checking: ${misses.join("; ")}.` : "No counselling miss found.",
   }

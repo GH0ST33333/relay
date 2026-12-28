@@ -3,39 +3,109 @@ import { describe, test } from "node:test"
 import assert from "node:assert/strict"
 import { sample } from "./pipeline"
 import { confirmSpeakers, editTurn, linkLearner, recordCheck, setPurpose, swapAllSpeakers, updateCall } from "../../src/services/calls"
-import { decideFlag, markCopied, overrideRating, preparePacket } from "../../src/services/review"
+import { decideFlag, markCopied, overrideRating, preparePacket, wrongRecording } from "../../src/services/review"
 import { dismissCue, learnerView, newLearner, setContactState, setHypothesis, setPhone, setPromiseState } from "../../src/services/learners"
 import { approveLesson, listLessons, switchLesson } from "../../src/services/memory"
 import { planCallDeletion, planLearnerDeletion, runDeletion } from "../../src/services/deletion"
 import { put, STORE_NAMES } from "../../src/infra/db"
-import type { Review } from "../../src/domain/types"
+import type { Review, StrategistPlan, Transcript } from "../../src/domain/types"
 import { add, ctxOf, exchange, freshBrowser, good, opened, PASS, reviewed, rows, view } from "./session"
 
 freshBrowser()
 
 describe("my corrections (§5.11, §7.5, §9.5, F11)", () => {
-  test("fixing the dropped 'nahi' withdraws the EMI advice; undoing it brings everything back", async () => {
-    const { ctx } = await opened()
+  /** F11 with its strategy, linked to a learner. */
+  const planned = async () => {
+    const { vault, ctx } = await opened()
     const l = await newLearner(ctx)
     await ctx.write([put("learners", l)])
     const id = await reviewed(ctx, "F11", { learnerId: l.id })
     good(await confirmSpeakers(ctx, id))
     await exchange(ctx, id, sample("F11"), "strategy")
+    const learner = async () => {
+      const lv = await learnerView(ctx, l.id)
+      assert(lv)
+      return lv
+    }
+    return { vault, ctx, id, l, learner }
+  }
+  const HAI = "EMI ka issue hai. Bas exam dates pehle pata honi chahiye."
+  const NAHI = "EMI ka issue nahi hai. Bas exam dates pehle pata honi chahiye."
+
+  test("fixing the dropped 'nahi' sets the EMI advice aside; undoing it brings everything back", async () => {
+    const { ctx, id, learner } = await planned()
     const before = await view(ctx, id)
-    assert.match((await learnerView(ctx, l.id))?.brief.ask?.text ?? "", /Monthly/)
-    const fix = good(await editTurn(ctx, id, "t006", { text: "EMI ka issue nahi hai. Bas exam dates pehle pata honi chahiye." }, "audio"))
-    assert.deepEqual(fix, { changed: ["t006"], planWithdrawn: true })
+    assert.match((await learner()).brief.ask?.text ?? "", /Monthly/)
+    assert.deepEqual(good(await editTurn(ctx, id, "t006", { text: NAHI }, "audio")), { changed: ["t006"], strategy: "trimmed" })
     const v = await view(ctx, id)
-    assert.deepEqual([v.call.status, v.review?.stale, v.plan?.stale, v.transcript?.revision, v.checks[0]?.how], ["stale", true, true, 2, "audio"])
-    const lv = await learnerView(ctx, l.id)
-    assert.equal(lv?.brief.ask, null)
-    assert.equal(lv?.records.hypotheses.find((h) => /EMI/.test(h.statement))?.status, "contradicted")
-    good(await editTurn(ctx, id, "t006", { text: "EMI ka issue hai. Bas exam dates pehle pata honi chahiye." }))
+    assert.deepEqual([v.call.status, v.review?.stale, v.strategy?.withdrawn, v.strategy?.setAside.length, v.transcript?.revision, v.checks[0]?.how], ["stale", true, null, 9, 2, "audio"])
+    assert.deepEqual({ ...v.plan, updatedAt: "" }, { ...before.plan, updatedAt: "" }, "what Gemini wrote is never changed")
+    assert.equal(v.call.summary?.hasStrategy, true)
+    const lv = await learner()
+    assert.deepEqual([lv.brief.ask, lv.brief.opener], [null, null])
+    assert.equal(lv.records.hypotheses.find((h) => /EMI/.test(h.statement))?.status, "contradicted")
+    assert.deepEqual(good(await editTurn(ctx, id, "t006", { text: HAI })), { changed: [], strategy: "restored" })
     const back = await view(ctx, id)
-    assert.deepEqual([back.call.status, back.review?.stale, back.plan?.stale, back.transcript?.revision], ["reviewed", false, false, 3])
+    assert.deepEqual([back.call.status, back.review?.stale, back.transcript?.revision], ["reviewed", false, 3])
+    assert.deepEqual(back.strategy, before.strategy)
     assert.deepEqual(back.review?.ratings, before.review?.ratings)
-    assert.match((await learnerView(ctx, l.id))?.brief.ask?.text ?? "", /Monthly/)
+    assert.match((await learner()).brief.ask?.text ?? "", /Monthly/)
     assert.equal((await ctx.db.by("transcripts", "callId", id)).length, 3, "every revision is kept")
+  })
+  test("a small fix leaves the strategy and the brief standing, fix after fix", async () => {
+    const { ctx, id, learner } = await planned()
+    const before = (await learner()).brief
+    assert.deepEqual(good(await editTurn(ctx, id, "t006", { text: "EMI ka problem hai. Bas exam dates pehle pata honi chahiye." })), { changed: ["t006"], strategy: "stands" })
+    assert.deepEqual(good(await editTurn(ctx, id, "t002", { text: "Exam ke time bhi shift change karna padega?" })), { changed: ["t002", "t006"], strategy: "stands" })
+    assert.deepEqual(good(await editTurn(ctx, id, "t009", { text: "Calendar ko bhi ab aapki shift poochni padegi." })).strategy, "untouched", "it doesn't quote that line")
+    const { brief, records } = await learner()
+    assert.deepEqual([brief.ask, brief.opener, brief.avoid], [before.ask, before.opener, before.avoid])
+    assert.deepEqual(records.hypotheses.find((h) => /comfortably afford/.test(h.statement))?.evidence.map((e) => e.quote), ["EMI ka problem hai"])
+    assert.deepEqual((await view(ctx, id)).strategy?.fixes.map((f) => f.turnId), ["t002", "t006"])
+  })
+  test("changing who said it withdraws the strategy, and my words stop counting as their worry", async () => {
+    const { ctx, id, learner } = await planned()
+    assert.equal(good(await editTurn(ctx, id, "t006", { speaker: "counsellor" })).strategy, "withdrawn")
+    assert.equal((await view(ctx, id)).call.summary?.hasStrategy, false)
+    const { brief, records } = await learner()
+    assert.deepEqual([brief.ask, brief.opener], [null, null])
+    assert(!brief.read.some((l) => /EMI|afford/.test(l.text)), JSON.stringify(brief.read))
+    assert(!records.hypotheses.some((h) => /EMI/.test(h.statement) && !["contradicted", "retired"].includes(h.status)))
+    assert.equal(good(await editTurn(ctx, id, "t006", { speaker: "learner" })).strategy, "restored")
+    assert.equal((await view(ctx, id)).strategy?.withdrawn, null)
+  })
+  test("a guess I dropped stays dropped when a fix removes the one beside it", async () => {
+    const { ctx, id, l, learner } = await planned()
+    const mine = (await learner()).records.hypotheses.find((h) => /comfortably afford/.test(h.statement))
+    await setHypothesis(ctx, l.id, mine!.id, { status: "retired", statement: null })
+    good(await editTurn(ctx, id, "t006", { text: "EMI ka problem hai. Bas exam dates pehle pata honi chahiye." }))
+    const { brief, records } = await learner()
+    assert.deepEqual(records.hypotheses.filter((h) => /comfortably afford/.test(h.statement)).map((h) => [h.id, h.status]), [[mine!.id, "retired"]])
+    assert(!brief.read.some((x) => /afford/.test(x.text)))
+  })
+  test("a strategy the first version withdrew is back, without doing anything", async () => {
+    const { vault, ctx, id, learner } = await planned()
+    good(await editTurn(ctx, id, "t006", { text: "EMI ka problem hai. Bas exam dates pehle pata honi chahiye." }))
+    const { plan } = await view(ctx, id)
+    // That version saved the withdrawal on the record itself.
+    await ctx.write([put("plans", { ...plan!, stale: true } as StrategistPlan)])
+    vault.lock("manual")
+    good(await vault.unlock(PASS))
+    const again = await view(ctxOf(vault), id)
+    assert.deepEqual([again.strategy?.withdrawn, again.strategy?.setAside], [null, []])
+    assert.match((await learner()).brief.ask?.text ?? "", /Monthly/)
+  })
+  test("it is compared with the words it was written from, even after an import was undone and the numbering began again", async () => {
+    const { ctx } = await opened()
+    const id = await add(ctx, sample("F11"))
+    // The wrong call's transcript is revision 1 too.
+    await exchange(ctx, id, sample("F01"))
+    good(await wrongRecording(ctx, id))
+    await exchange(ctx, id, sample("F11"))
+    await exchange(ctx, id, sample("F11"), "strategy")
+    assert.deepEqual((await ctx.db.by<"transcripts", Transcript>("transcripts", "callId", id)).map((t) => t.revision), [1, 1])
+    good(await editTurn(ctx, id, "t006", { text: "EMI ka problem hai. Bas exam dates pehle pata honi chahiye." }))
+    assert.deepEqual((await view(ctx, id)).strategy?.fixes, [{ turnId: "t006", parts: [{ was: "EMI ka issue hai", now: "EMI ka problem hai" }] }])
   })
   test("correcting a speaker and putting it back", async () => {
     const { ctx } = await opened()

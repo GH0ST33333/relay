@@ -29,6 +29,18 @@ export function normaliseQuote(text: string): string {
     .join(" ")
 }
 
+/** One word of a line, as quotes compare it, and where it sits in the line. */
+export type Word = { word: string; start: number; end: number }
+
+/** The same punctuation that `normaliseQuote` ignores, and "1,20,000" stays one word. */
+const WORD = /(?:\d,(?=\d)|[^\s.,!?;:"“”…\-–—।])+/gu
+
+export function wordsOf(text: string): Word[] {
+  // Markers count as nothing, but keep their width, so the positions still fit the original line.
+  const line = text.replace(MARKERS, (marker) => " ".repeat(marker.length)).replace(/\uFEFF/g, "\u200B")
+  return [...line.matchAll(WORD)].map((m) => ({ word: normaliseQuote(m[0]), start: m.index, end: m.index + m[0].length })).filter((w) => w.word)
+}
+
 /** Whole words only, so "kar" can't be "found" inside "karna". */
 export function quoteInText(quote: string, text: string): boolean {
   const q = normaliseQuote(quote)

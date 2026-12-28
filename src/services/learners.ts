@@ -7,7 +7,9 @@ import { contactProposals, type ContactProposal } from "../domain/detect/detecto
 import { normalisePhone } from "../domain/filename"
 import { aliasFor } from "../domain/ids"
 import { fail, ok, type Result } from "../domain/result"
+import { changedTurns } from "../domain/review"
 import { promiseStateNow } from "../domain/state"
+import { standingStrategy, type Strategy } from "../domain/strategy"
 import type {
   Call, ContactState, Learner, LearnerHypothesis, OutcomeEvent, PromiseRecord, Question, QuestionStatus, Review, StrategistPlan, Transcript,
 } from "../domain/types"
@@ -63,15 +65,25 @@ export async function learnersByPhone(ctx: Ctx, phone: string): Promise<Learner[
 export async function evidenceFor(ctx: Ctx, learnerId: string, replace: readonly CallEvidence[] = []): Promise<CallEvidence[]> {
   const calls = await ctx.db.by<"calls", Call>("calls", "learnerId", learnerId)
   const loaded = await Promise.all(calls.filter((c) => !replace.some((r) => r.call.id === c.id)).map((call) => evidenceOfCall(ctx, call)))
-  return [...loaded.filter((e): e is CallEvidence => e !== null), ...replace.filter((r) => r.call.learnerId === learnerId)]
+  return [...loaded.filter((e) => e !== null), ...replace.filter((r) => r.call.learnerId === learnerId)]
 }
 
-export async function evidenceOfCall(ctx: Ctx, call: Call): Promise<CallEvidence | null> {
+/** What stands of a strategy after every fix since it was written. */
+export async function strategyNow(ctx: Ctx, plan: StrategistPlan | null, transcript: Transcript): Promise<Strategy | null> {
+  if (!plan) return null
+  const from = (t: Transcript) => t.revision === plan.transcriptRevision && !changedTurns(plan, t).length
+  // Undoing an import can start the numbering again, so the lines it was written from have to match too.
+  const built = from(transcript) ? transcript : (await ctx.db.by<"transcripts", Transcript>("transcripts", "callId", plan.callId)).find(from) ?? null
+  return standingStrategy(plan, built, transcript)
+}
+
+/** `plan` is the saved record, only for writing it back. Everything shown or built from it uses `strategy`. */
+export async function evidenceOfCall(ctx: Ctx, call: Call): Promise<(CallEvidence & { plan: StrategistPlan | null }) | null> {
   const review = call.latestReviewId ? await ctx.db.get<Review>("reviews", call.latestReviewId) : null
   const transcript = review ? await ctx.db.get<Transcript>("transcripts", review.transcriptId) : null
   if (!review || !transcript) return null
   const plan = review.strategistPlanId ? await ctx.db.get<StrategistPlan>("plans", review.strategistPlanId) : null
-  return { call, review, transcript, plan }
+  return { call, review, transcript, plan, strategy: await strategyNow(ctx, plan, transcript) }
 }
 
 async function savedRecords(ctx: Ctx, learnerId: string): Promise<LearnerRecords> {

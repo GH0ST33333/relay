@@ -2,19 +2,21 @@
 import { REASONS } from "../../domain/memory/lessons"
 import { effective, isUndecided } from "../../domain/score"
 import { showClock, showDateTime, showDue } from "../../domain/time"
-import type { CorrectionReason, Criterion, CriterionRating, Evidence, IntegrityFlag, Lesson, MyRating, QuestionObservation, Rubric, StrategistPlan, ThirdShare } from "../../domain/types"
+import type { CorrectionReason, Criterion, CriterionRating, Evidence, IntegrityFlag, Lesson, MyRating, QuestionObservation, Rubric, ThirdShare } from "../../domain/types"
 import { REASON_TEXT, type QueueItem } from "../../domain/validate/queue"
 import { outreachBlocked } from "../../domain/validate/strategy"
 import { purposeOf } from "../../domain/review"
-import { editTurn, matchesRecording, recordCheck, storedAudio, type CallView } from "../../services/calls"
+import type { Strategy, StrategyPart } from "../../domain/strategy"
+import { editTurn, matchesRecording, recordCheck, storedAudio, type CallView, type TurnEdit } from "../../services/calls"
 import { approveLesson, discardLesson } from "../../services/memory"
 import { decideFlag, judgeMoment, overrideRating } from "../../services/review"
 import { activeRubric } from "../../services/rubrics"
 import type { App } from "../app"
-import { button, chip, draft, empty, field, humanise, scoreText, select } from "../components/common"
+import { button, chip, draft, empty, field, humanise, plural, scoreText, select } from "../components/common"
 import { atTimes, jumpTo, MARKS_LEGEND, quote, quotes, speakerName } from "../components/evidence"
 import { exchangePanel, lastResult, repairOffer, reportLists } from "../components/exchange"
 import { ClipPlayer } from "../components/player"
+import { fixSaved } from "../components/transcript"
 import { h } from "../dom"
 
 // ---------------------------------------------------------------- Check (§7.5)
@@ -72,17 +74,25 @@ function checkCard(app: App, v: CallView, item: QueueItem, player: ClipPlayer | 
   const run = (work: () => Promise<{ ok: boolean; message?: string }>, done: string) => () => void app.act(work, done)
   const words = draft(h("textarea", { rows: 2, id: `fix-${turn.id}`, "aria-label": "Correct words", value: turn.text }))
   const fixing = app.view.get(`fixing:${v.call.id}`) === turn.id
+  const fix = (change: () => TurnEdit, first?: string) => () => void app.act(async () => {
+    const r = await editTurn(app.ctx, v.call.id, turn.id, change(), how)
+    if (r.ok) {
+      app.view.delete(`fixing:${v.call.id}`)
+      app.toast(fixSaved(r.value, first))
+    }
+    return r
+  })
   return h("li", { class: "card" },
     h("p", { class: "card__meta" }, h("button", { type: "button", class: "link time", on: { click: () => jumpTo(turn.id) } }, showClock(turn.startMs)), speakerName(turn), ...item.reasons.slice(0, 2).map((r) => chip(REASON_TEXT[r], r === "hard_flag" ? "bad" : "warn"))),
     fixing ? words : h("p", { class: "card__text", lang: "hi-Latn" }, turn.text),
     !app.writable ? null : fixing
-      ? h("div", { class: "actions" }, button("Save the correct words", run(async () => { const r = await editTurn(app.ctx, v.call.id, turn.id, { text: words.value }, how); if (r.ok) app.view.delete(`fixing:${v.call.id}`); return r }, "Saved. The review has been checked again."), "main"), button("Cancel", () => { app.view.delete(`fixing:${v.call.id}`); void app.render() }, "quiet"))
+      ? h("div", { class: "actions" }, button("Save the correct words", fix(() => ({ text: words.value })), "main"), button("Cancel", () => { app.view.delete(`fixing:${v.call.id}`); void app.render() }, "quiet"))
       : h("div", { class: "actions" },
         player && turn.startMs !== null && button("Play", () => void player.play(turn.startMs ?? 0, end).catch(() => app.toast("This recording can't be played in this browser.", "bad")), "main"),
         button("Words are right", run(() => recordCheck(app.ctx, v.call.id, turn.id, "confirmed", how), player ? "Marked as listened to." : "Marked as checked without audio.")),
         button("Fix words", () => { app.view.set(`fixing:${v.call.id}`, turn.id); void app.render().then(() => document.getElementById(`fix-${turn.id}`)?.focus()) }),
-        turn.speaker !== "other" && button(turn.speaker === "counsellor" ? "The learner said this" : "I said this", run(() => editTurn(app.ctx, v.call.id, turn.id, { speaker: turn.speaker === "counsellor" ? "learner" : "counsellor" }, how), "Speaker changed. The review has been checked again.")),
-        turn.speaker !== "other" && button("Someone else", run(() => editTurn(app.ctx, v.call.id, turn.id, { speaker: "other" }, how), "Speaker changed. The review has been checked again.")),
+        turn.speaker !== "other" && button(turn.speaker === "counsellor" ? "The learner said this" : "I said this", fix(() => ({ speaker: turn.speaker === "counsellor" ? "learner" : "counsellor" }), "Speaker changed.")),
+        turn.speaker !== "other" && button("Someone else", fix(() => ({ speaker: "other" }), "Speaker changed.")),
         button("Can't tell", run(() => recordCheck(app.ctx, v.call.id, turn.id, "unclear", how), "Marked unclear."), "quiet"),
         !later.has(turn.id) && button("Later", () => { app.view.set(`later:${v.call.id}`, new Set([...later, turn.id])); void app.render() }, "quiet")))
 }
@@ -198,30 +208,59 @@ export function learnerTab(app: App, v: CallView): HTMLElement {
 
 export async function strategistTab(app: App, v: CallView): Promise<HTMLElement> {
   const stage = app.view.get(`stage:${v.call.id}`)
-  if (stage === "strategy") return h("div", null, v.plan && button("Back to the plan", () => { app.view.delete(`stage:${v.call.id}`); void app.render() }, "quiet"), await exchangePanel(app, v, "strategy"))
-  const ask = (label: string) => app.writable && button(label, () => { app.view.set(`stage:${v.call.id}`, "strategy"); void app.render() }, v.plan ? "plain" : "main")
-  if (!v.plan) return h("div", { class: "stack" }, h("p", null, "A separate read of this learner and a plan for the next call. It costs one more Gemini reply, in a fresh chat, and sends text only."), h("p", { class: "quiet" }, "The review is complete without it."), h("div", { class: "actions" }, ask("Add strategy")))
-  if (v.plan.stale) return h("div", { class: "stack" }, h("p", { class: "note note--warn" }, h("strong", null, "Withdrawn. "), "You corrected a line this plan relied on, so its advice may be wrong. Undoing the correction brings it back."), h("div", { class: "actions" }, ask("Ask for a new strategy")))
-  return h("div", { class: "stack" }, planView(app, v, v.plan), h("div", { class: "actions" }, ask("Ask again")))
+  const s = v.strategy
+  if (stage === "strategy") return h("div", null, s && button("Back to the plan", () => { app.view.delete(`stage:${v.call.id}`); void app.render() }, "quiet"), await exchangePanel(app, v, "strategy"))
+  const ask = (label: string) => app.writable && h("div", { class: "actions" }, button(label, () => { app.view.set(`stage:${v.call.id}`, "strategy"); void app.render() }, s ? "plain" : "main"))
+  if (!s) return h("div", { class: "stack" }, h("p", null, "A separate read of this learner and a plan for the next call. It costs one more Gemini reply, in a fresh chat, and sends text only."), h("p", { class: "quiet" }, "The review is complete without it."), ask("Add strategy"))
+  if (s.withdrawn) {
+    const why = s.withdrawn === "speaker" ? "You changed who said a line this strategy quotes, so its advice may be wrong. Changing it back brings the strategy back." : "You rewrote most of a line this strategy quotes, so its advice may be wrong. Undoing that brings the strategy back."
+    return h("div", { class: "stack" }, h("p", { class: "note note--warn" }, h("strong", null, "Withdrawn. "), why), ask("Ask for a new strategy"))
+  }
+  return h("div", { class: "stack" }, fixNote(v, s), planView(app, v, s), ask(s.setAside.length ? "Ask for a new strategy" : "Ask again"))
 }
 
-function planView(app: App, v: CallView, p: StrategistPlan): HTMLElement {
+const PART: Record<StrategyPart, string> = {
+  guess: "Guess", opener: "Open with", firstQuestion: "Ask first", objectionPlan: "When they push back", anchor: "Before any price", close: "To close", avoid: "Avoid", realDecision: "Really deciding", whoDecides: "Who decides",
+  likelyNextObjection: "Likely next objection", caresMost: "They care most about", whatMakesYesEasy: "What makes yes easy", alternativeExplanation: "It may not be about you", better: "Better line",
+}
+
+/** What I corrected after the strategy was written, and what went with it. */
+function fixNote(v: CallView, s: Strategy): HTMLElement | null {
+  if (!s.fixes.length) return null
+  const guesses = s.setAside.filter((x) => x.part === "guess").length
+  const lines = s.setAside.length - guesses
+  const said = (words: string) => h("q", { lang: "hi-Latn" }, words)
+  return h("div", { class: s.setAside.length ? "note note--warn" : "note" },
+    h("p", null, h("strong", null, `You fixed ${s.fixes.length === 1 ? "a line" : `${s.fixes.length} lines`} after this strategy was written. `), s.setAside.length ? "It still stands, except for what rested on the old words." : "It still stands, and its quotes use your words."),
+    h("ul", { class: "lines" }, s.fixes.flatMap((f) => f.parts.map((p) => h("li", null, timeLink(v, f.turnId), " ", p.was && p.now ? [said(p.was), " is now ", said(p.now)] : p.now ? [said(p.now), " was added"] : [said(p.was), " was removed"])))),
+    s.setAside.length > 0 && h("details", null, h("summary", null, `Set aside: ${[guesses && plural(guesses, "guess", "guesses"), lines && plural(lines, "line")].filter(Boolean).join(", ")}`),
+      h("ul", { class: "lines" }, s.setAside.map((x) => h("li", null, h("span", { class: "quiet" }, `${PART[x.part]}: `), h("span", { lang: "hi-Latn" }, x.text))))),
+    s.setAside.length > 0 && h("p", { class: "quiet" }, "None of that goes into your brief. Undoing the fix brings it back."))
+}
+
+const timeLink = (v: CallView, turnId: string) => h("button", { type: "button", class: "link time", on: { click: () => jumpTo(turnId) } }, showClock(v.transcript?.turns.find((t) => t.id === turnId)?.startMs ?? null))
+
+function planView(app: App, v: CallView, s: Strategy): HTMLElement {
   // The learner's state today decides, not the one on the day the plan was made (§8.1, F15).
   const blocked = v.learner !== null && outreachBlocked(v.learner.contactState, app.ctx.nowMs())
-  const n = blocked ? { opener: null, firstQuestion: null, objectionPlan: null, anchor: null, close: null, avoid: [] } : p.nextCall
-  const line = (label: string, text: string | null) => (text ? h("div", { class: "fact" }, h("h3", null, label), h("p", { class: "say", lang: "hi-Latn" }, `“${text}”`)) : null)
+  const n = blocked ? { opener: null, firstQuestion: null, objectionPlan: null, anchor: null, close: null, avoid: [] } : s.nextCall
+  const line = (part: "opener" | "firstQuestion" | "objectionPlan" | "anchor" | "close") => (n[part] ? h("div", { class: "fact" }, h("h3", null, PART[part]), h("p", { class: "say", lang: "hi-Latn" }, `“${n[part]}”`)) : null)
+  const fact = (part: StrategyPart, text: string | null) => (text ? h("p", null, h("strong", null, `${PART[part]}: `), text) : null)
   const quiet = [n.opener, n.firstQuestion, n.objectionPlan, n.anchor, n.close].every((x) => x === null)
+  const { read, leverage, stall } = s
   return h("div", { class: "stack" },
-    !quiet && !p.honestLever && h("p", { class: "note note--warn" }, h("strong", null, "No honest lever. "), "Nothing true would move this learner now."),
-    !quiet && h("p", null, chip(humanise(p.recommendation), p.recommendation === "push_forward" ? "good" : "plain")),
-    quiet ? h("p", { class: "note" }, "There are no lines to say: this learner's contact state blocks outreach. What follows is for you only.") : h("section", { class: "block" }, h("h2", null, "Next call"), line("Open with", n.opener), line("Ask first", n.firstQuestion), line("When they push back", n.objectionPlan), line("Before any price", n.anchor), line("To close", n.close), n.avoid.length > 0 && h("div", { class: "fact" }, h("h3", null, "Avoid"), h("ul", null, n.avoid.map((a) => h("li", null, a))))),
-    h("section", { class: "block" }, h("h2", null, "The read"), h("p", null, h("strong", null, "Really deciding: "), p.read.realDecision), p.read.whoDecides && h("p", null, h("strong", null, "Who decides: "), p.read.whoDecides), p.read.likelyNextObjection && h("p", null, h("strong", null, "Likely next objection: "), p.read.likelyNextObjection),
-      p.read.hypotheses.map((x) => h("div", { class: "card" }, h("p", { class: "card__meta" }, h("strong", null, humanise(x.kind)), chip(`${Math.round(x.confidence * 100)}% sure`)), h("p", null, x.statement), quotes(v, x.evidence, "For"), quotes(v, x.contrary, "Against"), x.alternative && h("p", { class: "quiet" }, `Another reading: ${x.alternative}`), !quiet && x.tellApart && h("p", { class: "say" }, h("span", { class: "label" }, "To find out, ask"), h("span", { lang: "hi-Latn" }, `“${x.tellApart}”`))))),
-    h("section", { class: "block" }, h("h2", null, "What moves them"), h("p", null, h("strong", null, "They care most about: "), p.leverage.caresMost), h("p", null, h("strong", null, "What makes yes easy: "), p.leverage.whatMakesYesEasy), quotes(v, p.leverage.costOfWaitingInTheirWords, "What waiting costs, in their words")),
-    h("section", { class: "block" }, h("h2", null, "Where it stalled"), h("p", null, p.stall.noMiss ? "No counselling miss found." : p.stall.owed.length ? `You owe: ${p.stall.owed.join(", ")}.` : "Nothing owed."), p.stall.firstUnanswered && h("div", null, h("p", { class: "label" }, "First unanswered question"), quote(v, p.stall.firstUnanswered)), h("p", { class: "quiet" }, `It may not be about you: ${p.stall.alternativeExplanation}`),
-      p.frameMoments.map((f) => h("p", null, h("button", { type: "button", class: "link time", on: { click: () => jumpTo(f.turnId) } }, showClock(v.transcript?.turns.find((t) => t.id === f.turnId)?.startMs ?? null)), ` ${f.held ? "Held the call." : "Lost the call."} ${f.summary}`))),
-    p.sayDifferently.length > 0 && h("section", { class: "block" }, h("h2", null, "Say it differently"), p.sayDifferently.map((s) => h("div", { class: "card" }, quote(v, { turnId: s.turnId, quote: s.mine, role: "counsellor" }), h("p", { class: "say", lang: "hi-Latn" }, `“${s.better}”`), h("p", { class: "quiet" }, s.why)))),
-    p.transcriptRevision !== v.transcript?.revision && h("p", { class: "hint" }, `Built on transcript revision ${p.transcriptRevision}. The lines it relies on haven't changed since.`))
+    !quiet && !s.honestLever && h("p", { class: "note note--warn" }, h("strong", null, "No honest lever. "), "Nothing true would move this learner now."),
+    !quiet && s.recommendation && h("p", null, chip(humanise(s.recommendation), s.recommendation === "push_forward" ? "good" : "plain")),
+    blocked && h("p", { class: "note" }, "There are no lines to say: this learner's contact state blocks outreach. What follows is for you only."),
+    !blocked && quiet && !s.setAside.length && h("p", { class: "note" }, "This strategy has no lines to say. If it was written while the learner's contact state blocked outreach, ask again."),
+    (!quiet || n.avoid.length > 0) && h("section", { class: "block" }, h("h2", null, "Next call"), line("opener"), line("firstQuestion"), line("objectionPlan"), line("anchor"), line("close"), n.avoid.length > 0 && h("div", { class: "fact" }, h("h3", null, PART.avoid), h("ul", null, n.avoid.map((a) => h("li", null, a))))),
+    (read.hypotheses.length > 0 || read.realDecision || read.whoDecides || read.likelyNextObjection) && h("section", { class: "block" }, h("h2", null, "The read"), fact("realDecision", read.realDecision), fact("whoDecides", read.whoDecides), fact("likelyNextObjection", read.likelyNextObjection),
+      read.hypotheses.map((x) => h("div", { class: "card" }, h("p", { class: "card__meta" }, h("strong", null, humanise(x.kind)), chip(`${Math.round(x.confidence * 100)}% sure`)), h("p", null, x.statement), quotes(v, x.evidence, "For"), quotes(v, x.contrary, "Against"), x.alternative && h("p", { class: "quiet" }, `Another reading: ${x.alternative}`), !blocked && x.tellApart && h("p", { class: "say" }, h("span", { class: "label" }, "To find out, ask"), h("span", { lang: "hi-Latn" }, `“${x.tellApart}”`))))),
+    (leverage.caresMost || leverage.whatMakesYesEasy || leverage.costOfWaitingInTheirWords.length > 0) && h("section", { class: "block" }, h("h2", null, "What moves them"), fact("caresMost", leverage.caresMost), fact("whatMakesYesEasy", leverage.whatMakesYesEasy), quotes(v, leverage.costOfWaitingInTheirWords, "What waiting costs, in their words")),
+    h("section", { class: "block" }, h("h2", null, "Where it stalled"), h("p", null, stall.noMiss ? "No counselling miss found." : stall.owed.length ? `You owe: ${stall.owed.join(", ")}.` : "Nothing owed."), stall.firstUnanswered && h("div", null, h("p", { class: "label" }, "First unanswered question"), quote(v, stall.firstUnanswered)), stall.alternativeExplanation && h("p", { class: "quiet" }, `${PART.alternativeExplanation}: ${stall.alternativeExplanation}`),
+      s.frameMoments.map((f) => h("p", null, timeLink(v, f.turnId), ` ${f.held ? "Held the call." : "Lost the call."} ${f.summary}`))),
+    s.sayDifferently.length > 0 && h("section", { class: "block" }, h("h2", null, "Say it differently"), s.sayDifferently.map((x) => h("div", { class: "card" }, quote(v, { turnId: x.turnId, quote: x.mine, role: "counsellor" }), h("p", { class: "say", lang: "hi-Latn" }, `“${x.better}”`), h("p", { class: "quiet" }, x.why)))),
+    !s.fixes.length && v.plan && v.plan.transcriptRevision !== v.transcript?.revision && h("p", { class: "hint" }, `Built on transcript revision ${v.plan.transcriptRevision}. The lines it quotes haven't changed since.`))
 }
 
 // ---------------------------------------------------------------- Questions, promises

@@ -1,6 +1,6 @@
 /** §10.3. Guesses about what drives a learner, moved only by what they say. */
 import type { Evidence, HypothesisEvidence, HypothesisKind, LearnerHypothesis, Transcript, Turn } from "../types"
-import { SCHEMA_VERSION } from "../types"
+import { SCHEMA_VERSION, WORRY_KINDS } from "../types"
 import { has, pattern } from "../detect/match"
 import { dismissedTopics, keywords, mainTopic, overlap, topicsIn, type Topic } from "../detect/topics"
 import { derivedId } from "../ids"
@@ -10,20 +10,19 @@ import type { CallEvidence } from "./merge"
 
 const SAME_GUESS = 0.4
 const FROM_WORDS = { high: 0.7, medium: 0.5, low: 0.3 } as const
-/** Kinds that name a worry, so "X isn't the problem" can contradict them. Wanting something isn't undone that way. */
-const WORRIES: readonly HypothesisKind[] = ["fear", "constraint", "objection_next"]
+
+const sameGuess = (a: string, b: string) => overlap(keywords(a), keywords(b)) >= SAME_GUESS
 
 type Seen = { kind: HypothesisKind; statement: string; confidence: number; evidence: Evidence[]; contrary: Evidence[]; from: "review" | "plan" }
 
-function seenIn({ review, plan, transcript }: CallEvidence): Seen[] {
+function seenIn({ review, strategy }: CallEvidence): Seen[] {
   const s = review.learnerSnapshot
-  const stillSaid = (e: Evidence) => quoteInText(e.quote, transcript.turns.find((t) => t.id === e.turnId)?.text ?? "")
   return [
     ...(s.primaryMotive ? [{ kind: "motive" as const, statement: s.primaryMotive.statement, confidence: FROM_WORDS[s.primaryMotive.confidence], evidence: s.primaryMotive.evidence, contrary: [], from: "review" as const }] : []),
     ...(s.hiddenFear ? [{ kind: "fear" as const, statement: s.hiddenFear.statement, confidence: FROM_WORDS[s.hiddenFear.confidence], evidence: s.hiddenFear.evidence, contrary: [], from: "review" as const }] : []),
     ...s.decisionMakers.map((d) => ({ kind: "decision_maker" as const, statement: d.who, confidence: FROM_WORDS.medium, evidence: d.evidence, contrary: [], from: "review" as const })),
-    // After a correction, a plan's advice is withdrawn (§7.5), but a guess whose quotes still stand is still a fair guess.
-    ...(plan?.read.hypotheses ?? []).map((h) => ({ ...h, evidence: h.evidence.filter(stillSaid), contrary: h.contrary.filter(stillSaid), from: "plan" as const })).filter((h) => h.evidence.length),
+    // Even a withdrawn strategy keeps the guesses whose quotes still stand: those are still fair guesses.
+    ...(strategy?.read.hypotheses ?? []).map((h) => ({ ...h, from: "plan" as const })),
   ]
 }
 
@@ -56,7 +55,6 @@ const addEvidence = (h: LearnerHypothesis, more: readonly HypothesisEvidence[]) 
 export function mergeHypotheses(learnerId: string, calls: readonly CallEvidence[], existing: readonly LearnerHypothesis[], now: string): LearnerHypothesis[] {
   const found: LearnerHypothesis[] = []
   const mine = new Map(existing.map((h) => [h.id, h]))
-  const keys = new Map<string, number>()
 
   for (const evidence of calls) {
     const { call, transcript } = evidence
@@ -64,9 +62,10 @@ export function mergeHypotheses(learnerId: string, calls: readonly CallEvidence[
     const supported = new Set<LearnerHypothesis>()
     const createdHere = new Set<LearnerHypothesis>()
 
-    for (const s of seenIn(evidence)) {
-      const same = found.find((h) => h.kind === s.kind && overlap(keywords(h.statement), keywords(s.statement)) >= SAME_GUESS)
-      const h = same ?? create(s, call.id, at)
+    const seen = seenIn(evidence)
+    for (const s of seen) {
+      const same = found.find((h) => h.kind === s.kind && sameGuess(h.statement, s.statement))
+      const h = same ?? create(s, seen, call.id, at)
       if (!same) {
         found.push(h)
         createdHere.add(h)
@@ -82,7 +81,7 @@ export function mergeHypotheses(learnerId: string, calls: readonly CallEvidence[
     for (const h of found) {
       const topic = topicOf(h)
       const wasContradicted = h.status === "contradicted"
-      const no = WORRIES.includes(h.kind) ? dismissal(topic, transcript) : null
+      const no = WORRY_KINDS.includes(h.kind) ? dismissal(topic, transcript) : null
       if (no) {
         h.confidence = contradict(h.confidence)
         // A quote that leaves out its own "nahi" was never support.
@@ -109,12 +108,18 @@ export function mergeHypotheses(learnerId: string, calls: readonly CallEvidence[
     }
   }
 
-  function create(s: Seen, callId: string, at: string): LearnerHypothesis {
-    // Keyed by what it is about, not by its wording, so my edits survive a re-review that phrases it differently.
+  function create(s: Seen, seen: readonly Seen[], callId: string, at: string): LearnerHypothesis {
+    const taken = (id: string) => found.some((h) => h.id === id)
+    // It goes back to the record it had, whichever call it comes from now, so a mark of mine stays on the guess I put it on.
+    const known = existing.filter((h) => h.kind === s.kind && !taken(h.id) && sameGuess(h.statement, s.statement))
+    // Otherwise it's keyed by what it is about, not by its wording, so my marks survive a re-review that phrases it differently.
     const key = [learnerId, s.kind, callId, mainTopic(s.statement) ?? keywords(s.statement)[0] ?? ""].join("|")
-    const nth = keys.get(key) ?? 0
-    keys.set(key, nth + 1)
-    const id = derivedId("hypothesis", key, String(nth))
+    const anothers = (id: string) => seen.some((x) => x !== s && x.kind === s.kind && sameGuess(mine.get(id)?.statement ?? "", x.statement))
+    const next = (n = 0): string => {
+      const id = derivedId("hypothesis", key, String(n))
+      return taken(id) || anothers(id) ? next(n + 1) : id
+    }
+    const id = (known.find((h) => h.mine) ?? known[0])?.id ?? next()
     return {
       id, learnerId, kind: s.kind, statement: s.statement, confidence: s.confidence, status: statusFromConfidence(s.confidence), evidence: [], firstSeen: at, lastUpdated: at, confirmedBy: null,
       mine: mine.get(id)?.mine ?? null, createdAt: mine.get(id)?.createdAt ?? now, updatedAt: now, schemaVersion: SCHEMA_VERSION,
@@ -134,11 +139,12 @@ function leftovers(found: readonly LearnerHypothesis[], calls: readonly CallEvid
     const here = h.evidence.filter((e) => byCall.has(e.callId))
     if (!here.length) return []
     const still = here.filter((e) => quoteInText(e.quote, byCall.get(e.callId)?.transcript.turns.find((t) => t.id === e.turnId)?.text ?? ""))
-    const supports = still.filter((e) => e.direction === "supports")
     const topic = topicOf({ statement: h.statement, evidence: [] })
-    const no = calls.map((c) => ({ c, turn: WORRIES.includes(h.kind) ? dismissal(topic, c.transcript) : null })).find((x) => x.turn)
-    if (no?.turn && (!supports.length || h.status === "contradicted")) {
-      const evidence = [...still.filter((e) => e.turnId !== no.turn?.id), { callId: no.c.call.id, turnId: no.turn.id, quote: no.turn.text, direction: "contradicts" as const }]
+    const no = calls.map((c) => ({ c, turn: WORRY_KINDS.includes(h.kind) ? dismissal(topic, c.transcript) : null })).find((x) => x.turn)
+    // A quote that leaves out its own "nahi" was never support, here either.
+    const others = still.filter((e) => !(e.callId === no?.c.call.id && e.turnId === no.turn?.id))
+    if (no?.turn && (!others.some((e) => e.direction === "supports") || h.status === "contradicted")) {
+      const evidence = [...others, { callId: no.c.call.id, turnId: no.turn.id, quote: no.turn.text, direction: "contradicts" as const }]
       // Already counted once: re-running the check must not shrink it again.
       return [{ ...h, evidence, confidence: h.status === "contradicted" ? h.confidence : contradict(h.confidence), status: "contradicted", confirmedBy: null, updatedAt: now }]
     }

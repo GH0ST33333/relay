@@ -2,7 +2,7 @@
 import type { BriefLine } from "../../domain/learner/brief"
 import { isActive, topHypotheses } from "../../domain/learner/hypotheses"
 import { questionStatus } from "../../domain/learner/questions"
-import { whenOf } from "../../domain/learner/merge"
+import { inOrder, whenOf } from "../../domain/learner/merge"
 import { promiseStateNow } from "../../domain/state"
 import { fromIst, showClock, showDateTime, showDay, showDue, toIstIso } from "../../domain/time"
 import { HYPOTHESIS_KINDS, type ContactStateKind, type LearnerHypothesis, type PromiseRecord, type TurnRef } from "../../domain/types"
@@ -60,7 +60,10 @@ function brief(v: LearnerView): HTMLElement {
     h("span", say ? { class: "say", lang: "hi-Latn" } : null, say ? `“${l.text}”` : humanise(l.text)), l.note && h("span", { class: "quiet" }, l.note), h("span", { class: "sources" }, sources(v, l.from)))))) : null)
   const unknown = v.calls.length > 0 && !b.why ? h("div", { class: "brief__row" }, h("dt", null, "Why"), h("dd", { class: "quiet" }, "Not known yet. Find out why they want this, and why now.")) : null
   const rows = [row("Why", b.why ? [b.why] : []) ?? unknown, row("Open", b.open), row("I owe", b.iOwe), row("They asked", b.asked), row("They owe", b.theyOwe), row("Read", b.read), row("Open with", b.opener ? [b.opener] : [], true), row("Ask", b.ask ? [b.ask] : [], true), row("Avoid", b.avoid)].filter((r) => r !== null)
-  return h("section", { class: "brief", "aria-label": "Before you call" }, h("h2", null, "Before you call"), b.limit && h("p", { class: "note note--warn" }, b.limit), rows.length ? h("dl", null, rows) : empty("Nothing yet. The brief fills in once a call is reviewed."), !b.ask && rows.length > 0 && !b.limit && h("p", { class: "hint" }, "Add strategy to the latest call to get a first question."))
+  const strategy = inOrder(v.calls).at(-1)?.strategy
+  const noQuestion = !strategy ? "Add strategy to the latest call to get a first question."
+    : strategy.withdrawn || strategy.setAside.some((x) => x.part === "firstQuestion") ? "The strategy's first question went with a line you corrected. Ask for a new strategy to get another." : "The latest strategy has no first question. Ask again to get one."
+  return h("section", { class: "brief", "aria-label": "Before you call" }, h("h2", null, "Before you call"), b.limit && h("p", { class: "note note--warn" }, b.limit), rows.length ? h("dl", null, rows) : empty("Nothing yet. The brief fills in once a call is reviewed."), !b.ask && rows.length > 0 && !b.limit && h("p", { class: "hint" }, noQuestion))
 }
 
 // ---------------------------------------------------------------- Questions, promises, guesses

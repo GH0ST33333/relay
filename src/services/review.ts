@@ -7,6 +7,7 @@ import { assembleReview, fingerprint, judgedFrom, purposeOf, recompute } from ".
 import { fail, ok, type Result } from "../domain/result"
 import { rolesOk } from "../domain/score"
 import { canStartWaiting, nextCallStatus, nextJobState, resumeJob, type CallEvent, type JobEvent } from "../domain/state"
+import { citedLines } from "../domain/strategy"
 import { DAY_MS, showDay, toIstIso } from "../domain/time"
 import {
   SCHEMA_VERSION, type AuditEvent, type Call, type CallStatus, type Correction, type CorrectionReason, type ExchangeStage, type Finding, type FlagState, type IntegrityFlag, type Job, type Learner, type Lesson, type MyRating,
@@ -336,9 +337,10 @@ async function acceptStrategy(ctx: Ctx, view: CallView, packet: Packet, value: R
   }
   const validation = report.toReport(null)
   const repair = repairFor(packet, view.settings, validation, transcript, packet.gMap ?? {})
+  const cited = citedLines(content)
   const plan: StrategistPlan = {
-    id: ctx.id("plan"), callId: call.id, learnerId: call.learnerId, promptVersion: packet.promptVersion, ...content, packetId: packet.id, transcriptRevision: transcript.revision, validation: { ...validation, repairMessage: repair }, stale: false, model,
-    judged: Object.fromEntries(transcript.turns.filter((t) => planTurns(content).has(t.id)).map((t) => [t.id, fingerprint(t)])), ...ctx.stamp(),
+    id: ctx.id("plan"), callId: call.id, learnerId: call.learnerId, promptVersion: packet.promptVersion, ...content, packetId: packet.id, transcriptRevision: transcript.revision, validation: { ...validation, repairMessage: repair }, model,
+    judged: Object.fromEntries(transcript.turns.filter((t) => cited.has(t.id)).map((t) => [t.id, fingerprint(t)])), ...ctx.stamp(),
   }
   const saved = await reviewOps(ctx, { call, review: { ...review, strategistPlanId: plan.id, versions: { ...review.versions, strategistPrompt: packet.promptVersion } }, transcript, plan, learner })
   await ctx.write([
@@ -346,15 +348,6 @@ async function acceptStrategy(ctx: Ctx, view: CallView, packet: Packet, value: R
     ...(job ? [put("jobs", { ...(packet.usedAt ? job : moveJob(job, "validate", "accept")), partsDropAt: toIstIso(ctx.nowMs() + KEEP_TEXT_MS), lastError: null, updatedAt: ctx.now() })] : []),
   ])
   return { kind: "accepted", stage: "strategy", report: plan.validation, repair }
-}
-
-function planTurns(content: unknown): Set<string> {
-  const ids = new Set<string>()
-  JSON.stringify(content, (key, value: unknown) => {
-    if (key === "turnId" && typeof value === "string") ids.add(value)
-    return value
-  })
-  return ids
 }
 
 // ---------------------------------------------------------------- Undoing

@@ -1,7 +1,7 @@
 // The demonstrations listed in §16.2, on the fictional calls in Demo mode.
 import { after, test } from "node:test"
 import assert from "node:assert/strict"
-import { bodyText, button, click, closeBrowser, copyMessage, fresh, freshAnswer, openCall, openDemo, paste, profile, shot, tab } from "./helpers.mjs"
+import { bodyText, button, click, closeBrowser, copyMessage, fixLine, fresh, freshAnswer, openCall, openDemo, paste, profile, shot, tab, toast } from "./helpers.mjs"
 
 after(closeBrowser)
 const demo = async (t, options) => {
@@ -58,14 +58,64 @@ test("F11: one missed 'nahi', heard and fixed, changes the advice", async (t) =>
   await click(page, "Save the correct words")
   await page.getByLabel("Correct words").waitFor({ state: "detached" })
   assert.doesNotMatch(await page.locator(".summary").innerText(), /EMI/)
+  await toast(page, "The strategy stays, without the advice this line no longer supports.")
   await tab(page, "Strategist")
-  assert.match(await page.locator("#tab-panel").innerText(), /Withdrawn\./)
-  await shot(page, "25-f11-withdrawn")
+  const plan = page.locator("#tab-panel")
+  const after = await plan.innerText()
+  assert.match(after, /It still stands, except for what rested on the old words\./)
+  assert.match(after, /01:03 EMI ka issue hai is now EMI ka issue nahi hai/)
+  assert.match(after, /Exams will clash with rotating shifts[\s\S]*You owe: Fee breakup/, "what the fix didn't touch is still there")
+  assert.doesNotMatch(after, /Open with|Ask first|EMI (ke baare|zyada)|Monthly/)
+  await shot(page, "25-f11-set-aside")
+  await plan.locator("summary", { hasText: "Set aside: 1 guess, 8 lines" }).click()
+  assert.match(await plan.innerText(), /Guess: Can't comfortably afford the EMI[\s\S]*Ask first: Monthly kitna comfortable rahega\?/)
+  await shot(page, "25-f11-set-aside-open")
   await page.locator("h1").getByRole("link").click()
   const brief = await page.getByRole("region", { name: "Before you call" }).innerText()
   assert.match(brief, /Avoid\s+Dwelling on fees\s+They said it isn't an issue: "EMI ka issue nahi hai/)
-  assert.doesNotMatch(brief, /Fear: [^\n]*(EMI|fee)/i)
+  assert.doesNotMatch(brief, /Fear: [^\n]*(EMI|fee)|Monthly|EMI ke baare/i)
+  assert.match(brief, /The strategy's first question went with a line you corrected\. Ask for a new strategy to get another\./)
   await shot(page, "26-f11-brief-after")
+
+  await openCall(page, "R-006")
+  await fixLine(page, "t006", "EMI ka issue hai. Bas exam dates pehle pata honi chahiye.")
+  await toast(page, "Saved. The strategy has its advice back.")
+  await tab(page, "Strategist")
+  const back = (await plan.innerText()).replace("Checked without audio.", "Not listened to.").replace(/\s+Built on transcript revision 1\. The lines it quotes haven't changed since\./, "")
+  assert.equal(back.replace(/\s+/g, " "), before.replace(/\s+/g, " "), "undoing the fix brings all of it back")
+})
+
+test("a small fix keeps the strategy, in the corrected words", async (t) => {
+  const page = await demo(t)
+  await openCall(page, "R-001")
+  await fixLine(page, "t002", "Exam ke time bhi shift change karna padega?")
+  await toast(page, "Saved. The review has been checked again. The strategy stays.")
+  await tab(page, "Strategist")
+  const plan = page.locator("#tab-panel")
+  const text = await plan.innerText()
+  assert.match(text, /You fixed a line after this strategy was written\. It still stands, and its quotes use your words\./)
+  assert.match(text, /shift swap karna padega is now Exam ke time bhi shift change karna padega/)
+  assert.match(text, /Open with\s+“Aapne exam dates poochhi thi/)
+  assert.equal(await plan.locator(".quote", { hasText: "Exam ke time bhi shift change karna padega" }).count(), 2)
+  assert.equal(await plan.locator(".quote", { hasText: "swap" }).count(), 0)
+  await shot(page, "31-small-fix")
+  await plan.locator(".note").getByRole("button", { name: "06:42" }).click()
+  assert.match(await page.locator("#turn-t002").getAttribute("class"), /turn--here/)
+  await page.locator("h1").getByRole("link").click()
+  assert.match(await page.getByRole("region", { name: "Before you call" }).innerText(), /Aapne exam dates poochhi thi/)
+})
+
+test("changing who said a line it quotes still withdraws the strategy", async (t) => {
+  const page = await demo(t)
+  await openCall(page, "R-006")
+  await tab(page, "Check")
+  await click(card(page, "EMI ka issue hai"), "I said this")
+  await toast(page, "Speaker changed. The review has been checked again. The strategy quoted this line, so its advice has been withdrawn.")
+  await tab(page, "Strategist")
+  assert.match(await page.locator("#tab-panel").innerText(), /Withdrawn\. You changed who said a line/)
+  await shot(page, "32-withdrawn")
+  await page.locator("h1").getByRole("link").click()
+  assert.doesNotMatch(await page.getByRole("region", { name: "Before you call" }).innerText(), /EMI/, "my own words aren't their worry")
 })
 
 test("F14: 88 and 84 make 86, and a confirmed hard flag caps it at 60", async (t) => {

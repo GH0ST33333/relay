@@ -136,6 +136,42 @@ describe("hypotheses (§10.3)", () => {
     assert.equal(only(calls, mark("retired"))?.status, "retired")
     assert.deepEqual([only(calls, mark("confirmed"))?.status, only(calls, mark("confirmed"))?.confirmedBy], ["confirmed", "me"])
   })
+  test("my mark stays on the guess I put it on when a fix removes the one beside it", () => {
+    const s = sample("F11")
+    const r = run(s)
+    const reword = (text: string) => evidenceOf(s, edited(r, (t) => (t.id === "t006" ? { ...t, text } : t)), r)
+    const mark = (records: typeof NOTHING) => ({ ...records, hypotheses: records.hypotheses.map((h) => (/comfortably afford/.test(h.statement) ? { ...h, mine: { status: "retired" as const, statement: null } } : h)) })
+    const statuses = (records: typeof NOTHING) => records.hypotheses.filter((h) => /EMI/.test(h.statement)).map((h) => [h.statement, h.status, h.mine?.status ?? null]).sort()
+    const both = mark(project([evidenceOf(s, r)]))
+    // The review drops its guess, because the words it quoted changed. The strategy's own guess stands.
+    const after = project([reword("EMI ka problem hai. Bas exam dates pehle pata honi chahiye.")], both)
+    assert.deepEqual(statuses(after), [["Can't comfortably afford the EMI", "retired", "retired"], ["Worried about affording the EMI", "retired", null]])
+    assert.deepEqual(project([evidenceOf(s, r)], after).hypotheses.map((h) => h.id).sort(), both.hypotheses.map((h) => h.id).sort())
+  })
+  test("and when a new review adds another guess about the same thing", () => {
+    const s = sample("F11")
+    const alone = deepCopy(s)
+    alone.review.learner.fear = null
+    const first = project([evidenceOf(alone)])
+    const mine = { ...first, hypotheses: first.hypotheses.map((h) => (/comfortably afford/.test(h.statement) ? { ...h, mine: { status: "retired" as const, statement: null } } : h)) }
+    const now = project([evidenceOf(s)], mine).hypotheses.filter((h) => /EMI/.test(h.statement)).map((h) => [h.statement, h.mine?.status ?? null]).sort()
+    assert.deepEqual(now, [["Can't comfortably afford the EMI", "retired"], ["Worried about affording the EMI", null]])
+  })
+  test("and when the call it first came from no longer says it", () => {
+    const calls = [feeFear("A", "01"), feeFear("B", "02")]
+    const marked = project(calls)
+    const mine = { ...marked, hypotheses: marked.hypotheses.map((h) => ({ ...h, mine: { status: "retired" as const, statement: null } })) }
+    const quiet = evidenceOf(tiny("A", "2026-12-01T10:00:00+05:30", ["C: Boliye", "L: Haan ji"]))
+    assert.deepEqual(project([quiet, feeFear("B", "02")], mine).hypotheses.map((h) => [h.id, h.status]), [[marked.hypotheses[0]?.id, "retired"]])
+  })
+  test("a line that now says the opposite doesn't take another call's line with the same number", () => {
+    const calm = (id: string, day: string, line: string) => evidenceOf(tiny(id, `2026-12-${day}T10:00:00+05:30`, ["C: Boliye", `L: ${line}`]))
+    const said = "Fees ki tension hai mujhe thodi"
+    const [guess] = project([feeFear("A", "01"), feeFear("B", "02")]).hypotheses
+    assert(guess)
+    const [after] = project([calm("A", "01", "Fees ki tension nahi hai mujhe"), calm("B", "02", said)], { ...NOTHING, hypotheses: [{ ...guess, status: "contradicted" }] }).hypotheses
+    assert.deepEqual(after?.evidence.map((e) => [e.callId, e.direction]), [["cal_B", "supports"], ["cal_A", "contradicts"]])
+  })
   test("F1: an EMI fear from an earlier call is contradicted by t06", () => {
     const h = project([feeFear("A", "01", "low", "EMI ki tension hai mujhe thodi"), evidenceOf(sample("F01"))]).hypotheses.find((x) => x.statement === "Worried about fees")
     assert.equal(h?.status, "contradicted")
@@ -158,7 +194,7 @@ describe("F11. The advice changes when one word is fixed", () => {
   const r = run(s)
   const before = project([evidenceOf(s, r)])
   const fixed = edited(r, (t) => (t.id === "t006" ? { ...t, text: "EMI ka issue nahi hai. Bas exam dates pehle pata honi chahiye." } : t))
-  const calls = [{ ...evidenceOf(s, fixed), plan: { ...planRecord(s, r), stale: true } }]
+  const calls = [evidenceOf(s, fixed, r)]
   const after = project(calls, before)
   test("t06 is in the queue although the transcript has no 'nahi' in it", () => {
     const item = verificationQueue(r.transcript, r.review, []).find((i) => i.turnId === "t006")
@@ -174,6 +210,15 @@ describe("F11. The advice changes when one word is fixed", () => {
     assert.match(brief.avoid.map((a) => a.text).join(), /Dwelling on fees/)
     assert(!brief.read.some((l) => /EMI|afford/i.test(l.text)))
     assert(brief.read.some((l) => /Exams will clash/.test(l.text)), "the exam guess still has its quotes")
+  })
+  test("any other small fix leaves the brief as it was, and the guess in my words", () => {
+    const reworded = edited(r, (t) => (t.id === "t006" ? { ...t, text: "EMI ka problem hai. Bas exam dates pehle pata honi chahiye." } : t))
+    const c = [evidenceOf(s, reworded, r)]
+    const records = project(c, before)
+    const brief = buildBrief({ learner: learnerRecord(), calls: c, records, now: at("2026-12-16T19:00:00+05:30") })
+    assert.match(brief.ask?.text ?? "", /Monthly/)
+    assert.match(brief.opener?.text ?? "", /EMI/)
+    assert.deepEqual(records.hypotheses.find((h) => /comfortably afford/.test(h.statement))?.evidence.map((e) => e.quote), ["EMI ka problem hai"])
   })
   test("running it again doesn't shrink the number twice, and undoing the fix restores everything", () => {
     assert.deepEqual(project(calls, after), after)

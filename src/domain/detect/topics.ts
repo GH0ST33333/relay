@@ -60,8 +60,23 @@ const NOT_A_PROBLEM = pattern([
 const ACCEPTED = pattern("accept\\s+(?:kart[aie]|karegi|kar\\s+leg[ai])")
 const SETTLED = pattern("accept\\s+(?:kart[aie]|karegi|kar\\s+leg[ai])|chal(?:eg[ai]|\\s+jaa?y?eg[ai])|manage\\s+ho\\s+ja+[yi]?ega|clear\\s+hai")
 
-/** "par", "lekin" and "bas" start a new thought: "EMI ka issue nahi hai. Bas exam dates..." is two of them. */
-const clauses = (text: string) => text.split(/[.?!।;,]|(?<![\p{L}\p{M}])(?:par|lekin|but|bas|magar|पर|लेकिन)(?![\p{L}\p{M}])/iu)
+/** "par", "lekin" and "bas" start a new thought: "EMI ka issue nahi hai. Bas exam dates..." is two. "4,999" and "1.2" are one. */
+const BREAK = /[?!।;]|[.,](?!\d)|(?<!\d)[.,]|(?<![\p{L}\p{M}])(?:par|lekin|but|bas|magar|पर|लेकिन)(?![\p{L}\p{M}])/giu
+const clauses = (text: string) => text.split(BREAK)
+
+export type Span = { start: number; end: number }
+/** The whole thought a stretch of a line belongs to, out to the nearest break on each side. */
+export function clauseAround(text: string, stretch: Span): Span {
+  let [start, end] = [0, text.length]
+  for (const m of text.matchAll(BREAK)) {
+    if (m.index + m[0].length <= stretch.start) start = m.index + m[0].length
+    else if (m.index >= stretch.end) {
+      end = m.index
+      break
+    }
+  }
+  return { start, end }
+}
 
 const dismisses = (clause: string) => has(NOT_A_PROBLEM, clause) || has(SETTLED, clause)
 

@@ -1,5 +1,6 @@
 /** §7.1 for the strategist: same evidence rules, plus contact rules and honesty rules on every line it wants me to say. */
 import type { ContactState, Evidence, PlanHypothesis, RedactionToken, StrategistPlan, Turn } from "../types"
+import { WORRY_KINDS } from "../types"
 import { restoreQuote } from "../packet/redact"
 import { checkClaims, factsSaid } from "./claims"
 import { Relations } from "./relations"
@@ -57,7 +58,7 @@ export function checkStrategy(body: StrategyBody, ctx: {
       return []
     }
     const quoted = rel.evidence(raw(h.evidence), `${path}.evidence`, "their_side")
-    const evidence = h.kind === "fear" || h.kind === "constraint" || h.kind === "objection_next" ? rel.forWorry(h.statement, quoted, `${path}.evidence`) : quoted
+    const evidence = WORRY_KINDS.includes(h.kind) ? rel.forWorry(h.statement, quoted, `${path}.evidence`) : quoted
     if (!evidence.length) {
       report.reject(path, "no_evidence", `The guess ${inQuotes(h.statement)} has no quote of theirs that could be found.`)
       return []

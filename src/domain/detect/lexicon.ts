@@ -1,5 +1,5 @@
 /** Appendix B, as data. Where a listed phrase would misfire in ordinary counselling, the note says how it was narrowed. */
-import { pattern, phrases, tokens, w } from "./match"
+import { hits, pattern, phrases, tokens, w } from "./match"
 
 export const POLITENESS = [
   "haan", "haan ji", "ha ji", "ji", "ji sir", "ji haan", "ji ma'am", "theek hai", "theek", "ok", "okay", "ok sir", "okay sir",
@@ -50,6 +50,11 @@ export const SUSTAIN_TALK = pattern([
 ].join("|"))
 
 export const HESITATION_START = /^\s*(?:\[pause\s*(?:[2-9]|\d\d)(?:\.\d+)?\s*s?[^\]]*\]|(?:u+m+|u+h+|e+r+|matlab|woh?|haan\s+toh?|dekhiye|dekhte\s+(?:hain|hai)|soch\s+ke|actually|basically|मतलब|वो|उम्म)(?![\p{L}\p{M}]))/iu
+
+const NOT = `(?:${w("nahi")}|${w("mat")}|not|no|never|cannot|(?:can|don|won|isn|didn|doesn|couldn|wouldn|shouldn|wasn|aren|haven|hasn)['’]?t)`
+const NEGATION = pattern(`${NOT}(?:[\\s,]+${NOT})*`)
+/** How often a stretch of talk says no. "Nahi nahi" is one no, so losing the echo changes nothing. */
+export const negations = (text: string) => hits(NEGATION, text).length
 
 /** Only for comparing calls and questions. Never for spotting a negation (Appendix B). */
 export const STOP_WORDS = new Set([

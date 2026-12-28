@@ -1,7 +1,7 @@
 /** The transcript, with every line editable. An edit makes a new revision; the original is always kept. */
 import { showClock } from "../../domain/time"
 import type { Speaker, Turn } from "../../domain/types"
-import { editTurn, type CallView } from "../../services/calls"
+import { editTurn, type CallView, type Edited } from "../../services/calls"
 import type { App } from "../app"
 import { h, spoken } from "../dom"
 import { button, draft, plural, select } from "./common"
@@ -46,6 +46,13 @@ function line(app: App, v: CallView, turn: Turn): HTMLElement {
     app.writable && h("button", { type: "button", class: "turn__edit", on: { click: () => { app.view.set("editing", turn.id); void app.render().then(() => document.getElementById("edit-words")?.focus()) } } }, "Fix", spoken(` the line at ${showClock(turn.startMs)}`)))
 }
 
+const TO_STRATEGY: Record<Edited["strategy"], string> = {
+  untouched: "", stands: "The strategy stays.", trimmed: "The strategy stays, without the advice this line no longer supports.", withdrawn: "The strategy quoted this line, so its advice has been withdrawn.",
+  restored: "The strategy has its advice back.",
+}
+/** What a correction changed, in one message. */
+export const fixSaved = ({ changed, strategy }: Edited, first = "Saved.") => [first, changed.length ? "The review has been checked again." : "", TO_STRATEGY[strategy]].filter(Boolean).join(" ")
+
 function editor(app: App, v: CallView, turn: Turn): HTMLElement {
   const words = draft(h("textarea", { id: "edit-words", rows: 3, "aria-label": "Words", value: turn.text }))
   let speaker: Speaker = turn.speaker
@@ -57,8 +64,7 @@ function editor(app: App, v: CallView, turn: Turn): HTMLElement {
     const result = await editTurn(app.ctx, v.call.id, turn.id, { text: words.value, speaker, otherLabel: speaker === "other" ? other.trim() || null : null })
     if (result.ok) {
       close()
-      if (result.value.planWithdrawn) app.toast("Saved. The strategy relied on this line, so its advice has been withdrawn.")
-      else if (result.value.changed.length) app.toast("Saved. The review relied on this line, so it has been checked again.")
+      app.toast(fixSaved(result.value))
     }
     return result
   })

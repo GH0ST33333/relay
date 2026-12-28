@@ -1,5 +1,6 @@
 /** §10.6. What to know before calling someone, built from their records. No model call, and the contact state comes first. */
-import type { ContactState, HypothesisKind, Learner, LearnerHypothesis, PromiseRecord, Question, StrategistPlan, TurnRef } from "../types"
+import type { Strategy } from "../strategy"
+import type { ContactState, HypothesisKind, Learner, LearnerHypothesis, PromiseRecord, Question, TurnRef } from "../types"
 import { dismissedTopics, TOPIC_LABEL } from "../detect/topics"
 import { promiseStateNow } from "../state"
 import { showDue, showDay } from "../time"
@@ -55,7 +56,7 @@ export function buildBrief(input: { learner: Pick<Learner, "contactState">; call
     }
   }
 
-  const plan = calls.map((c) => c.plan).filter((p): p is StrategistPlan => p !== null && !p.stale).at(-1) ?? null
+  const plan = calls.map((c) => c.strategy).filter((s): s is Strategy => s !== null && !s.withdrawn).at(-1) ?? null
   const planRef = plan ? [{ callId: plan.callId, turnId: "" }] : []
   const motive = topHypotheses(records.hypotheses, "motive", 1)[0]
   const promises = latestOnly(records.promises.filter((p) => !["done", "cancelled"].includes(promiseStateNow(p, now))))
@@ -97,7 +98,7 @@ function owed(p: PromiseRecord, now: number): BriefLine {
 }
 
 /** Things they said aren't a problem, so I don't keep solving them. Skips a topic the plan already lists. */
-function ruledOut(calls: readonly CallEvidence[], plan: StrategistPlan | null): BriefLine[] {
+function ruledOut(calls: readonly CallEvidence[], plan: Strategy | null): BriefLine[] {
   const seen = new Map<string, BriefLine>()
   for (const { call, transcript } of calls) {
     for (const t of transcript.turns) {

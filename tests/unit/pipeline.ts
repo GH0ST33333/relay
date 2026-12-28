@@ -4,7 +4,7 @@ import assert from "node:assert/strict"
 import rubricFile from "../../rubric/rubric.v5.json"
 import { loadRubric } from "../../src/domain/rubric"
 import { checkIdentity, parseParts } from "../../src/domain/packet/parse"
-import { assembleReview, recompute } from "../../src/domain/review"
+import { assembleReview, fingerprint, recompute } from "../../src/domain/review"
 import { readReviewBody, readStrategyBody, readTranscriptBody } from "../../src/domain/validate/answer"
 import { Reporter } from "../../src/domain/validate/report"
 import { checkStrategy } from "../../src/domain/validate/strategy"
@@ -80,6 +80,7 @@ export const details = (lines: { detail: string }[]) => lines.map((l) => l.detai
 
 import type { Call, Learner, StrategistPlan } from "../../src/domain/types"
 import { projectLearner, type CallEvidence, type LearnerRecords } from "../../src/domain/learner/merge"
+import { citedLines, standingStrategy } from "../../src/domain/strategy"
 import { talk } from "./helpers"
 
 export const NOTHING: LearnerRecords = { questions: [], promises: [], hypotheses: [] }
@@ -94,10 +95,14 @@ export function callRecord(id: string, startedAt: string, more: Partial<Call> = 
 
 export function planRecord(s: Sample, r: Run, contact: ContactState = OPEN): StrategistPlan {
   const { plan, report } = strategy(s, r, contact)
-  return { ...plan, id: `pln_${s.id}`, callId: r.review.callId, learnerId: "lrn_1", promptVersion: "strategist.v3", packetId: "pkt_s", transcriptRevision: r.transcript.revision, validation: report.toReport(null), stale: false, judged: {}, model: null, createdAt: s.call.startedAt, updatedAt: s.call.startedAt, schemaVersion: SCHEMA_VERSION }
+  const judged = Object.fromEntries(r.transcript.turns.filter((t) => citedLines(plan).has(t.id)).map((t) => [t.id, fingerprint(t)]))
+  return { ...plan, id: `pln_${s.id}`, callId: r.review.callId, learnerId: "lrn_1", promptVersion: "strategist.v3", packetId: "pkt_s", transcriptRevision: r.transcript.revision, validation: report.toReport(null), judged, model: null, createdAt: s.call.startedAt, updatedAt: s.call.startedAt, schemaVersion: SCHEMA_VERSION }
 }
 
-export const evidenceOf = (s: Sample, r: Run = run(s), withPlan = Boolean(s.strategy)): CallEvidence => ({ call: callRecord(r.review.callId, s.call.startedAt, { durationSec: s.call.durationSec }), review: r.review, transcript: r.transcript, plan: withPlan ? planRecord(s, r) : null })
+/** `written` is the call as it was when the strategy was made, before any fixes. */
+export const evidenceOf = (s: Sample, r: Run = run(s), written: Run = r): CallEvidence => ({
+  call: callRecord(r.review.callId, s.call.startedAt, { durationSec: s.call.durationSec }), review: r.review, transcript: r.transcript, strategy: s.strategy ? standingStrategy(planRecord(s, written), written.transcript, r.transcript) : null,
+})
 
 export const project = (calls: CallEvidence[], existing: LearnerRecords = NOTHING, now = "2026-12-20T10:00:00+05:30") => projectLearner("lrn_1", calls, existing, now)
 

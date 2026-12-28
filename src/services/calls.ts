@@ -3,13 +3,14 @@ import { readFileName } from "../domain/filename"
 import { recompute, changedTurns, fingerprint, findingsFor, summarise } from "../domain/review"
 import { fail, ok, type Result } from "../domain/result"
 import { nextCallStatus, type CallEvent } from "../domain/state"
+import type { Strategy } from "../domain/strategy"
 import type {
   AudioManifest, Batch, Call, CallPurpose, Correction, Finding, IntegrityFlag, Job, Learner, Packet, Review, Settings, Speaker, StrategistPlan, Transcript, Turn, TurnCheck, Waveform,
 } from "../domain/types"
 import { AUDIO_CHUNK_BYTES, sha256Hex } from "../infra/crypto"
 import { del, put, type Op } from "../infra/db"
 import type { Ctx } from "./context"
-import { evidenceOfCall, getLearner, learnersByPhone, newLearner, projectionOps } from "./learners"
+import { evidenceOfCall, getLearner, learnersByPhone, newLearner, projectionOps, strategyNow } from "./learners"
 import { activeRubric } from "./rubrics"
 import { loadSettings, missingConsents } from "./settings"
 
@@ -86,7 +87,9 @@ export type CallView = {
   learner: Learner | null
   transcript: Transcript | null
   review: Review | null
+  /** The strategy as saved, only for writing it back. Show `strategy`. */
   plan: StrategistPlan | null
+  strategy: Strategy | null
   checks: TurnCheck[]
   job: Job | null
   packet: Packet | null
@@ -101,7 +104,7 @@ export async function callView(ctx: Ctx, callId: string): Promise<CallView | nul
     getLearner(ctx, call.learnerId), call.latestTranscriptId ? ctx.db.get<Transcript>("transcripts", call.latestTranscriptId) : null, evidenceOfCall(ctx, call), ctx.db.by<"checks", TurnCheck>("checks", "callId", callId),
     ctx.db.by<"jobs", Job>("jobs", "callId", callId), ctx.db.by<"waveforms", Waveform>("waveforms", "callId", callId), loadSettings(ctx),
   ])
-  return { call, learner, transcript, review: evidence?.review ?? null, plan: evidence?.plan ?? null, checks, job: job ?? null, packet: job?.packetId ? await ctx.db.get<Packet>("packets", job.packetId) : null, waveform: waveform ?? null, settings }
+  return { call, learner, transcript, review: evidence?.review ?? null, plan: evidence?.plan ?? null, strategy: evidence?.strategy ?? null, checks, job: job ?? null, packet: job?.packetId ? await ctx.db.get<Packet>("packets", job.packetId) : null, waveform: waveform ?? null, settings }
 }
 
 export const learnerNames = (learner: Learner | null) => (learner ? [learner.displayName ?? "", ...learner.hidden.filter((h) => h.as === "LEARNER").map((h) => h.text)].filter(Boolean) : [])
@@ -112,28 +115,29 @@ export const learnerNames = (learner: Learner | null) => (learner ? [learner.dis
  * Re-checks a review after something changed, and returns the writes for the review, its rows, its plan, its call and its
  * learner. One list, one transaction.
  */
-export async function reviewOps(ctx: Ctx, input: { call: Call; review: Review; transcript: Transcript; plan: StrategistPlan | null; learner: Learner | null; event?: CallEvent }): Promise<{ ops: Op[]; call: Call; review: Review; plan: StrategistPlan | null }> {
+export async function reviewOps(ctx: Ctx, input: { call: Call; review: Review; transcript: Transcript; plan: StrategistPlan | null; learner: Learner | null; event?: CallEvent }): Promise<{ ops: Op[]; call: Call; review: Review; strategy: Strategy | null }> {
   const { learner, transcript } = input
   const review = recompute(input.review, { transcript, rubric: await activeRubric(ctx), call: input.call, learnerNames: learnerNames(learner), now: ctx.now() })
-  const plan = input.plan && { ...input.plan, learnerId: input.call.learnerId, stale: changedTurns(input.plan, transcript).length > 0, updatedAt: ctx.now() }
+  const plan = input.plan && { ...input.plan, learnerId: input.call.learnerId, updatedAt: ctx.now() }
+  const strategy = await strategyNow(ctx, plan, transcript)
   const event = input.event
   const status = event ? nextCallStatus(input.call.status, event) : null
-  const call: Call = { ...input.call, purpose: review.purpose, latestTranscriptId: transcript.id, summary: summarise(review, plan), status: status?.ok ? status.value : input.call.status, updatedAt: ctx.now() }
+  const call: Call = { ...input.call, purpose: review.purpose, latestTranscriptId: transcript.id, summary: summarise(review, strategy !== null && !strategy.withdrawn), status: status?.ok ? status.value : input.call.status, updatedAt: ctx.now() }
   const old = await ctx.db.by<"findings", Finding>("findings", "reviewId", review.id)
   const rows = findingsFor(review, call.learnerId)
   const keep = new Set(rows.map((r) => r.id))
   const ops: Op[] = [
     put("reviews", review), put("calls", call), ...(plan ? [put("plans", plan)] : []), ...rows.map((r) => put("findings", r)), ...old.filter((r) => !keep.has(r.id)).map((r) => del("findings", r.id)),
-    ...(call.learnerId ? await projectionOps(ctx, call.learnerId, { replace: [{ call, review, transcript, plan }] }) : []),
+    ...(call.learnerId ? await projectionOps(ctx, call.learnerId, { replace: [{ call, review, transcript, strategy }] }) : []),
   ]
-  return { ops, call, review, plan }
+  return { ops, call, review, strategy }
 }
 
-type Bundle = { call: Call; learner: Learner | null; transcript: Transcript; review: Review | null; plan: StrategistPlan | null }
+type Bundle = { call: Call; learner: Learner | null; transcript: Transcript; review: Review | null; plan: StrategistPlan | null; strategy: Strategy | null }
 
 async function bundle(ctx: Ctx, callId: string): Promise<Bundle | null> {
   const v = await callView(ctx, callId)
-  return v?.transcript ? { call: v.call, learner: v.learner, transcript: v.transcript, review: v.review, plan: v.plan } : null
+  return v?.transcript ? { call: v.call, learner: v.learner, transcript: v.transcript, review: v.review, plan: v.plan, strategy: v.strategy } : null
 }
 
 const correction = (ctx: Ctx, callId: string, reviewId: string | null, more: Pick<Correction, "target" | "before" | "after" | "reasonCode"> & { note?: string }): Correction => ({ id: ctx.id("correction"), callId, reviewId, note: "", ...more, ...ctx.stamp() })
@@ -141,9 +145,22 @@ const correction = (ctx: Ctx, callId: string, reviewId: string | null, more: Pic
 // ---------------------------------------------------------------- Transcript corrections (§5.3, §7.5)
 
 export type TurnEdit = { text?: string; speaker?: Speaker; otherLabel?: string | null }
+export type Edited = {
+  /** Lines the review relied on that no longer say what Gemini judged. */
+  changed: string[]
+  /** What this did to the strategy: nothing, a quote in new words, some of it set aside, all of it withdrawn, or advice back again. */
+  strategy: "untouched" | "stands" | "trimmed" | "withdrawn" | "restored"
+}
+
+const effectOn = (turnId: string, before: Strategy | null, after: Strategy | null): Edited["strategy"] => {
+  if (!before || !after || (after.withdrawn && before.withdrawn)) return "untouched"
+  if (after.withdrawn) return "withdrawn"
+  if (before.withdrawn || after.setAside.length < before.setAside.length) return "restored"
+  return after.setAside.length > before.setAside.length ? "trimmed" : after.fixes.some((f) => f.turnId === turnId) ? "stands" : "untouched"
+}
 
 /** Saves a new revision. The old one is kept, so nothing Gemini said is ever overwritten. */
-export function editTurn(ctx: Ctx, callId: string, turnId: string, change: TurnEdit, how: TurnCheck["how"] = "without_audio"): Promise<Result<{ changed: string[]; planWithdrawn: boolean }>> {
+export function editTurn(ctx: Ctx, callId: string, turnId: string, change: TurnEdit, how: TurnCheck["how"] = "without_audio"): Promise<Result<Edited>> {
   return ctx.exclusive(async () => {
     const b = await bundle(ctx, callId)
     const before = b?.transcript.turns.find((t) => t.id === turnId)
@@ -155,7 +172,7 @@ export function editTurn(ctx: Ctx, callId: string, turnId: string, change: TurnE
       ...before, text: text ?? before.text, speaker, speakerConfidence: change.speaker ? "high" : before.speakerConfidence, otherLabel: speaker === "other" ? change.otherLabel ?? before.otherLabel : null,
       unclear: /\[unclear/i.test(text ?? before.text), overlap: /\[overlap/i.test(text ?? before.text),
     }
-    if (after.text === before.text && after.speaker === before.speaker && after.otherLabel === before.otherLabel) return ok({ changed: [], planWithdrawn: false })
+    if (after.text === before.text && after.speaker === before.speaker && after.otherLabel === before.otherLabel) return ok({ changed: [], strategy: "untouched" as const })
 
     const turns = b.transcript.turns.map((t) => (t.id === turnId ? after : t))
     const transcript: Transcript = { ...b.transcript, id: ctx.id("transcript"), revision: b.transcript.revision + 1, origin: "manual_edit", turns, unclearCount: turns.filter((t) => t.unclear).length, ...ctx.stamp() }
@@ -166,14 +183,14 @@ export function editTurn(ctx: Ctx, callId: string, turnId: string, change: TurnE
 
     if (!b.review) {
       await ctx.write([...ops, put("calls", { ...b.call, latestTranscriptId: transcript.id, updatedAt: ctx.now() })])
-      return ok({ changed: [turnId], planWithdrawn: false })
+      return ok({ changed: [], strategy: "untouched" as const })
     }
     // Stale is worked out from what the review relied on, so putting a line back makes the review current again.
     const changed = changedTurns(b.review, transcript)
     const event: CallEvent | undefined = b.call.status === "reviewed" && changed.length ? "edit_transcript" : b.call.status === "stale" && !changed.length ? "undo_edit" : undefined
     const saved = await reviewOps(ctx, { ...b, transcript, review: b.review, ...(event ? { event } : {}) })
     await ctx.write([...ops, ...saved.ops])
-    return ok({ changed, planWithdrawn: Boolean(saved.plan?.stale) && !b.plan?.stale })
+    return ok({ changed, strategy: effectOn(turnId, b.strategy, saved.strategy) })
   })
 }
 

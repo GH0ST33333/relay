@@ -5,7 +5,7 @@ import { DETECTOR_VERSION } from "./detect/detectors"
 import { computeMetrics } from "./detect/metrics"
 import { ANSWER_SCHEMA_VERSION } from "./validate/schema"
 import { citedTurns, deriveReview } from "./validate/review"
-import type { Call, CallPurpose, CallSummary, ComputedScores, Finding, Review, Rubric, StrategistPlan, Transcript, Turn } from "./types"
+import type { Call, CallPurpose, CallSummary, ComputedScores, Finding, Review, Rubric, Transcript, Turn } from "./types"
 import { SCHEMA_VERSION } from "./types"
 
 /** Changes when the words or the speaker change, and changes back when they are put back. */
@@ -74,13 +74,13 @@ export function rescore(review: Review, call: Pick<Call, "purposeOverride">, tra
 
 export const stillOpen = (status: string) => status === "open" || status === "partly_answered" || status === "unknown"
 
-export function summarise(review: Review, plan: StrategistPlan | null): CallSummary {
+export function summarise(review: Review, hasStrategy: boolean): CallSummary {
   const open = review.questions.filter((q) => stillOpen(q.status))
   return {
     A: review.computed.A.score, B: review.computed.adjustedB, callScore: review.computed.callScore, coverage: review.computed.A.coverage,
     integrity: review.computed.integrity, openQuestions: open.length,
     mainConcern: open[0]?.topic ?? review.learnerSnapshot.hiddenFear?.statement ?? review.learnerSnapshot.constraints[0]?.statement ?? null,
-    hasStrategy: plan !== null && !plan.stale,
+    hasStrategy,
   }
 }
 

@@ -4,7 +4,7 @@ import { loadRubric, nextVersion, withWeights } from "../domain/rubric"
 import { fail, ok, type Result } from "../domain/result"
 import { rescore, summarise } from "../domain/review"
 import { band } from "../domain/score"
-import { SCHEMA_VERSION, type Call, type Review, type Rubric, type RubricVersion, type StrategistPlan, type Transcript } from "../domain/types"
+import { SCHEMA_VERSION, type Call, type Review, type Rubric, type RubricVersion, type Transcript } from "../domain/types"
 import { put, type Op } from "../infra/db"
 import type { Ctx } from "./context"
 import { loadSettings } from "./settings"
@@ -66,8 +66,7 @@ export async function useRubric(ctx: Ctx, version: string, progress?: (done: num
       const transcript = review && (await ctx.db.get<Transcript>("transcripts", review.transcriptId))
       if (!review || !transcript) continue
       const next: Review = { ...review, computed: rescore(review, call, transcript, rubric), versions: { ...review.versions, rubric: rubric.version }, updatedAt: ctx.now() }
-      const plan = review.strategistPlanId ? await ctx.db.get<StrategistPlan>("plans", review.strategistPlanId) : null
-      ops.push(put("reviews", next), put("calls", { ...call, summary: summarise(next, plan), updatedAt: ctx.now() }))
+      ops.push(put("reviews", next), put("calls", { ...call, summary: summarise(next, call.summary?.hasStrategy ?? false), updatedAt: ctx.now() }))
     }
     await ctx.write(ops)
     progress?.(Math.min(i + BATCH, calls.length), calls.length)
