@@ -49,12 +49,14 @@ One line each: what I chose where the spec was silent, unclear, or looked risky.
 
 ## After a line is corrected
 
-- **A small fix keeps the strategy.** Decided at the Phase 1 review; §7.5 would invalidate it. Its quotes take the corrected words instead. Small means up to half of the line's words, so one word always is.
-- **A fix that turns a line round sets aside only what rested on it (F11).** When a "nahi" comes or goes, or the line is about something else now, a guess left without a quote goes, and so do the lines about it. They stay readable on the Strategist tab and never reach the brief.
-- **Two things still withdraw the whole strategy:** changing who said a line it quotes, and rewriting more than half of one.
-- **Amounts and dates in its lines are checked again** against the corrected call. One that is no longer said shows as `[check amount]` or `[check date]`.
-- **What stands is worked out on every read, not saved.** So undoing a fix restores the strategy exactly, and one that an earlier version withdrew comes back by itself.
-- **The review still follows §7.5.** A finding whose quoted words changed is removed until Gemini judges the call again.
+- **A small fix keeps the review and the strategy.** Decided at the Phase 1 review; §7.5 would invalidate both. Their quotes take the corrected words instead. Small means up to half of the words, so one word always is.
+- **A fix that turns a line round takes only what rested on it (F11).** When a "nahi" comes or goes, or the words that tied a quote to a statement are gone, that quote stops counting. A strategy shows what it lost as set aside. A review removes it, names the line, and offers Gemini another look.
+- **A question stays a question** when a "nahi" comes or goes in it.
+- **Changing who said a line always asks for another look** at the review, and withdraws a strategy that quotes it. So does rewriting more than half of a line a strategy quotes.
+- **Amounts, dates and due times follow the corrected words.** "Chhe baje" corrected to "saat baje" moves the promise to seven. An amount in a suggested line that is no longer said shows as `[check amount]`.
+- **My decisions keep the lines they were about.** One on a flag stands while those lines still say the same, asks again if they don't, and comes back when the correction is undone.
+- **What stands is worked out from Gemini's answer, the transcript it judged and the transcript now.** So undoing a fix restores everything exactly, and what an earlier version removed comes back by itself.
+- **A repair is judged on the words Gemini was given**, then carried over to the corrected ones.
 
 ## Detectors
 
