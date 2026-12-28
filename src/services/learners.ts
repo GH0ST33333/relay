@@ -1,12 +1,13 @@
 /** Learners, and the cross-call records rebuilt from their reviews (Part 10). */
 import { buildBrief, type Brief } from "../domain/learner/brief"
 import { projectLearner, visibleQuestions, whenOf, type CallEvidence, type LearnerRecords } from "../domain/learner/merge"
-import type { UnsureQuestion } from "../domain/learner/questions"
+import { questionStatus, type UnsureQuestion } from "../domain/learner/questions"
 import { findStall, type Stall } from "../domain/learner/stall"
 import { contactProposals, type ContactProposal } from "../domain/detect/detectors"
 import { normalisePhone } from "../domain/filename"
 import { aliasFor } from "../domain/ids"
 import { fail, ok, type Result } from "../domain/result"
+import { promiseStateNow } from "../domain/state"
 import type {
   Call, ContactState, Learner, LearnerHypothesis, OutcomeEvent, PromiseRecord, Question, QuestionStatus, Review, StrategistPlan, Transcript,
 } from "../domain/types"
@@ -17,6 +18,29 @@ export const OPEN_CONTACT = (since: string): ContactState => ({ state: "open", c
 
 export const listLearners = (ctx: Ctx) => ctx.db.all<Learner>("learners")
 export const getLearner = (ctx: Ctx, id: string | null) => (id ? ctx.db.get<Learner>("learners", id) : Promise.resolve(null))
+
+export type LearnerRow = { learner: Learner; lastCall: string | null; calls: number; openQuestions: number; iOwe: number; pastDue: number }
+
+/** Everyone, most recent call first, with what's still open between us. */
+export async function learnerRows(ctx: Ctx): Promise<LearnerRow[]> {
+  const [learners, calls, questions, promises] = await Promise.all([listLearners(ctx), ctx.db.all<Call>("calls"), ctx.db.all<Question>("questions"), ctx.db.all<PromiseRecord>("promises")])
+  const now = ctx.nowMs()
+  const group = <T extends { learnerId: string | null }>(list: readonly T[]) => {
+    const by = new Map<string, T[]>()
+    for (const x of list) if (x.learnerId) by.set(x.learnerId, [...(by.get(x.learnerId) ?? []), x])
+    return (id: string) => by.get(id) ?? []
+  }
+  const [callsOf, questionsOf, promisesOf] = [group(calls), group(visibleQuestions(questions)), group(promises)]
+  return learners.map((learner): LearnerRow => {
+    const mine = callsOf(learner.id)
+    const owed = promisesOf(learner.id).filter((p) => p.owner === "counsellor" && p.basis === "promise").map((p) => promiseStateNow(p, now))
+    return {
+      learner, calls: mine.length, lastCall: mine.map(whenOf).sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null,
+      openQuestions: questionsOf(learner.id).filter((q) => !["answered", "withdrawn"].includes(questionStatus(q))).length,
+      iOwe: owed.filter((s) => s === "agreed" || s === "proposed" || s === "overdue").length, pastDue: owed.filter((s) => s === "overdue").length,
+    }
+  }).sort((a, b) => Date.parse(b.lastCall ?? "0") - Date.parse(a.lastCall ?? "0"))
+}
 
 export async function newLearner(ctx: Ctx, details: { displayName?: string | null; phone?: string | null; alias?: string } = {}): Promise<Learner> {
   const all = await listLearners(ctx)

@@ -22,6 +22,7 @@ import { sha256Hex } from "../infra/crypto"
 import { del, put, type Op } from "../infra/db"
 import { callView, learnerNames, reviewOps, type CallView } from "./calls"
 import type { Ctx } from "./context"
+import { isSampleTranscript, sampleFor } from "./demo"
 import { OPEN_CONTACT, projectionOps } from "./learners"
 import { lessonOps, lessonsFor, strategyMemory } from "./memory"
 import { activeRubric } from "./rubrics"
@@ -151,6 +152,10 @@ export function submitAnswer(ctx: Ctx, callId: string, text: string, model: stri
     if (parsed.kind === "unreadable") return ok({ kind: "rejected" as const, message: parsed.message })
     const wrong = checkIdentity(parsed.value, { packetId: packet.id, callId, steps: STEPS[packet.stage], sourceRevision: packet.sourceRevision, promptVersion: packet.promptVersion, rubricVersion: packet.rubricVersion })
     if (wrong) return ok({ kind: "rejected" as const, message: await explainIdentity(ctx, wrong, callId) })
+    if (ctx.mode === "demo") {
+      const own = sampleFor(view.call.source.fileName)
+      if (!own || !isSampleTranscript(parsed.value, own)) return ok({ kind: "rejected" as const, message: "The demo only takes answers about its own sample calls, so nothing real can end up here. Nothing was changed." })
+    }
     if (packet.sourceRevision > 0 && view.transcript?.revision !== packet.sourceRevision) {
       return ok({ kind: "rejected" as const, message: "You corrected the transcript after copying this message, so this answer is about the old words. Copy the new message and ask again." })
     }

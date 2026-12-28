@@ -29,7 +29,8 @@ const banned = [
   { re: /\bconsole\.\w+/, why: "learner text could end up in the console" },
   { re: /\bsetInterval\(/, why: "no polling (§2.2)" },
   { re: /@ts-(ignore|nocheck|expect-error)/, why: "fix the type instead" },
-  { re: /https?:\/\/(?!localhost)/, why: "no remote addresses in the app", skip: /\.md$/ },
+  // The SVG namespace looks like an address but nothing is ever fetched from it.
+  { re: /https?:\/\/(?!localhost|www\.w3\.org\/2000\/svg)/, why: "no remote addresses in the app" },
 ]
 
 const clockRule = { re: /\bDate\.now\(\)|\bnew Date\(\s*\)|\bperformance\.now\(\)/, why: "use the injectable clock (infra/clock.ts)" }

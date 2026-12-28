@@ -9,7 +9,7 @@ import type {
 import { AUDIO_CHUNK_BYTES, sha256Hex } from "../infra/crypto"
 import { del, put, type Op } from "../infra/db"
 import type { Ctx } from "./context"
-import { evidenceOfCall, getLearner, learnersByPhone, projectionOps } from "./learners"
+import { evidenceOfCall, getLearner, learnersByPhone, newLearner, projectionOps } from "./learners"
 import { activeRubric } from "./rubrics"
 import { loadSettings, missingConsents } from "./settings"
 
@@ -22,7 +22,7 @@ export type NewRecording = {
   durationSec: number | null
   waveform: number[] | null
 }
-export type ImportOptions = { startedAt?: string | null; learnerId?: string | null; keepAudio?: boolean }
+export type ImportOptions = { startedAt?: string | null; /** Whose call this is, if I said. Otherwise the number in the file name decides. */ learnerId?: string | null; /** I said this is somebody new. */ addLearner?: boolean; keepAudio?: boolean }
 export type Imported = { callId: string; linked: Learner | null; /** More than one learner has this number, so I choose. */ choices: Learner[]; phone: string | null }
 
 /** Everything about one import is saved together or not at all (§3.4). */
@@ -36,14 +36,15 @@ export async function importRecording(ctx: Ctx, file: NewRecording, options: Imp
     const twin = (await ctx.db.all<Call>("calls")).find((c) => c.source.fileHash === fileHash)
     if (twin) return fail("duplicate", "This recording is already in Relay. Nothing was imported.", twin.id)
     const hints = readFileName(file.fileName)
-    const matches = options.learnerId || !hints.phone ? [] : await learnersByPhone(ctx, hints.phone)
-    const linked = options.learnerId ? await getLearner(ctx, options.learnerId) : matches.length === 1 ? matches[0] ?? null : null
+    const matches = options.learnerId || options.addLearner || !hints.phone ? [] : await learnersByPhone(ctx, hints.phone)
+    const added = options.addLearner ? await newLearner(ctx, { phone: hints.phone }) : null
+    const linked = added ?? (options.learnerId ? await getLearner(ctx, options.learnerId) : matches.length === 1 ? matches[0] ?? null : null)
     const ops = newCallOps(ctx, {
       learnerId: linked?.id ?? null, startedAt: options.startedAt ?? hints.startedAt, durationSec: file.durationSec, keepAudio: options.keepAudio ?? false,
       source: { type: "upload", fileName: file.fileName, fileHash, sizeBytes: file.bytes.byteLength, mime: file.mime || null },
     })
     if (file.waveform && file.durationSec) ops.ops.push(put("waveforms", { id: ctx.id("waveform"), callId: ops.call.id, points: file.waveform, durationSec: file.durationSec, ...ctx.stamp() } satisfies Waveform))
-    await ctx.write(ops.ops)
+    await ctx.write([...(added ? [put("learners", added)] : []), ...ops.ops])
     if (options.keepAudio) await keepAudio(ctx, ops.call.id, file)
     return ok({ callId: ops.call.id, linked, choices: matches.length > 1 ? matches : [], phone: hints.phone })
   })
@@ -114,7 +115,7 @@ export const learnerNames = (learner: Learner | null) => (learner ? [learner.dis
 export async function reviewOps(ctx: Ctx, input: { call: Call; review: Review; transcript: Transcript; plan: StrategistPlan | null; learner: Learner | null; event?: CallEvent }): Promise<{ ops: Op[]; call: Call; review: Review; plan: StrategistPlan | null }> {
   const { learner, transcript } = input
   const review = recompute(input.review, { transcript, rubric: await activeRubric(ctx), call: input.call, learnerNames: learnerNames(learner), now: ctx.now() })
-  const plan = input.plan && { ...input.plan, stale: changedTurns(input.plan, transcript).length > 0, updatedAt: ctx.now() }
+  const plan = input.plan && { ...input.plan, learnerId: input.call.learnerId, stale: changedTurns(input.plan, transcript).length > 0, updatedAt: ctx.now() }
   const event = input.event
   const status = event ? nextCallStatus(input.call.status, event) : null
   const call: Call = { ...input.call, purpose: review.purpose, latestTranscriptId: transcript.id, summary: summarise(review, plan), status: status?.ok ? status.value : input.call.status, updatedAt: ctx.now() }

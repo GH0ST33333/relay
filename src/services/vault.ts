@@ -115,7 +115,11 @@ export class Vault {
     if (this.waitUntil && now < this.waitUntil) return fail("wait", `Too many tries. Wait ${Math.ceil((this.waitUntil - now) / 1000)} seconds.`)
     try {
       const idb = await this.openReal()
-      if (!this.header) return fail("absent", "There is no vault in this browser profile.")
+      if (!this.header) {
+        // Deleted from another tab since this page was opened.
+        this.set({ status: "absent" })
+        return fail("absent", "There is no vault in this browser profile any more.")
+      }
       const keys = await openVaultKeys(this.header, passphrase).catch(() => null)
       if (!keys) {
         this.wrong++
@@ -257,6 +261,17 @@ export class Vault {
   /** For backup and restore, which work on the encrypted rows directly. */
   raw(): { idb: IDBDatabase; header: VaultHeader } | null {
     return this.idb && this.header ? { idb: this.idb, header: this.header } : null
+  }
+
+  /** Deletes the whole vault. The page asks twice before calling this (§4.8). */
+  async destroy(): Promise<Result<null>> {
+    if (this.state.status !== "open" || this.state.mode !== "real" || !this.writable) return fail("read_only", "Unlock the vault, in the tab that is saving, before deleting it.")
+    this.lock("manual")
+    this.idb?.close()
+    this.idb = null
+    const error = await deleteDatabase(DB_NAME.real).then(() => null, describe)
+    await this.reload()
+    return error === null ? ok(null) : fail("delete_failed", "The vault couldn't be deleted. Close other Relay tabs and try again.", error)
   }
 
   /** After a restore the header on disk is a different one, so read it again and stay locked. */

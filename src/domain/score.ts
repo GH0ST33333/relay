@@ -143,7 +143,9 @@ export function computeScores(input: ScoreInput, rubric: Rubric): ComputedScores
   // The cap works on the exact value, and rounding happens once, at the end.
   const capped = blend !== null && status === "flagged" && blend > cap
 
+  // Four bars across a call that was only partly heard, or whose speakers aren't settled, would look like totals.
   const skill = (ids: string[]) => {
+    if (!input.rolesOk || !input.recordOk) return null
     const values = ids.flatMap((id) => {
       const c = rubric.criteria.find((x) => x.id === id)
       const e = c && effective(c, ratings.find((r) => r.criterionId === id), purpose, rubric.landedCap)

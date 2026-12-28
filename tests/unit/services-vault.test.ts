@@ -7,7 +7,7 @@ import { sample } from "./pipeline"
 import { Vault, vaultAllowed } from "../../src/services/vault"
 import { CONSENTS, loadSettings, missingConsents, passphraseHint, saveSettings } from "../../src/services/settings"
 import { importRecording, listCalls } from "../../src/services/calls"
-import { learnersByPhone, newLearner } from "../../src/services/learners"
+import { learnerRows, learnersByPhone, newLearner } from "../../src/services/learners"
 import { activeRubric, changeWeights, previewWeights } from "../../src/services/rubrics"
 import { put } from "../../src/infra/db"
 import { ctxOf, freshBrowser, good, opened, PASS, recording, reviewed, rows, view } from "./session"
@@ -96,6 +96,20 @@ describe("vault (§4.4, §2.3)", () => {
     good(await vault.unlock("a brand new passphrase"))
     assert.equal((await view(ctxOf(vault), id)).review?.computed.A.score, 91.75)
   })
+  test("deleting everything leaves nothing, in any tab, and a new vault can be made", async () => {
+    const { vault, ctx, b } = await opened()
+    await reviewed(ctx, "F02")
+    const second = new Vault(b.tab())
+    await second.start()
+    good(await second.unlock(PASS))
+    assert.equal((await second.destroy()).ok, false, "a tab that can only read can't delete")
+    good(await vault.destroy())
+    assert.deepEqual([vault.state.status, second.state.status], ["absent", "locked"])
+    assert.equal((await second.unlock(PASS)).ok, false)
+    assert.equal(second.state.status, "absent")
+    good(await vault.create("a completely new passphrase", { browserProfile: "" }))
+    assert.equal((await listCalls(ctxOf(vault))).length, 0)
+  })
   test("the demo has its own database and can't take a recording", async () => {
     const { vault, ctx } = await opened()
     const id = await reviewed(ctx, "F02")
@@ -141,6 +155,16 @@ describe("importing (§3.4, §10.1)", () => {
     const two = good(await importRecording(ctx, recording(sample("F01"), `${PHONE}.mp3`)))
     assert.deepEqual([two.linked, two.choices.length], [null, 2])
     assert.equal((await learnersByPhone(ctx, `0${PHONE}`)).length, 2)
+  })
+  test("what I choose beats the number in the file name", async () => {
+    const { ctx } = await opened()
+    const [same, friend] = [await newLearner(ctx, { phone: PHONE }), { ...(await newLearner(ctx)), alias: "R-002" }]
+    await ctx.write([put("learners", same), put("learners", friend)])
+    const somebodyNew = good(await importRecording(ctx, recording(sample("F01"), `a_${PHONE}.mp3`), { addLearner: true }))
+    assert.deepEqual([somebodyNew.linked?.alias, somebodyNew.linked?.phoneLast4], ["R-003", PHONE.slice(-4)])
+    const chosen = good(await importRecording(ctx, recording(sample("F01"), `b_${PHONE}.mp3`), { learnerId: friend.id }))
+    assert.equal((await view(ctx, chosen.callId)).learner?.id, friend.id)
+    assert.deepEqual((await learnerRows(ctx)).map((r) => [r.learner.alias, r.calls]).sort(), [["R-001", 0], ["R-002", 1], ["R-003", 1]])
   })
   test("numbers and names are nowhere on disk in readable form", async () => {
     const { vault, ctx } = await opened()

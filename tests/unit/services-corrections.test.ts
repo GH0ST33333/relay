@@ -150,8 +150,13 @@ describe("learner edits survive the next review (§10)", () => {
     const [a, b] = [await newLearner(ctx), { ...(await newLearner(ctx)), alias: "R-002" }]
     await ctx.write([put("learners", a), put("learners", b)])
     const id = await reviewed(ctx, "F01", { learnerId: a.id })
+    await exchange(ctx, id, sample("F01"), "strategy")
     good(await linkLearner(ctx, id, b))
     assert.deepEqual([(await learnerView(ctx, a.id))?.records.questions.length, (await learnerView(ctx, b.id))?.records.questions.length], [0, 1])
+    // The strategy is filed under the new learner too, so the old one can be deleted without taking it.
+    assert.equal((await view(ctx, id)).plan?.learnerId, b.id)
+    good(await runDeletion(ctx, { kind: "learner", id: a.id }))
+    assert.equal((await learnerView(ctx, b.id))?.brief.opener?.text, sample("F01").strategy?.next.opener)
     assert.equal((await setPhone(ctx, a.id, "12345")).ok, false)
   })
 })
