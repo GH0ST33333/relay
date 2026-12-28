@@ -47,6 +47,15 @@ One line each: what I chose where the spec was silent, unclear, or looked risky.
 - **Repairs replace only what was thrown out.** Everything already accepted stays. The offer to repair survives a reload, until the next message is made.
 - **Transcript coverage is measured from gaps**: 20 seconds missing, or a minute at the start, is worth a warning.
 
+## After a line is corrected
+
+- **A small fix keeps the strategy.** Decided at the Phase 1 review; §7.5 would invalidate it. Its quotes take the corrected words instead. Small means up to half of the line's words, so one word always is.
+- **A fix that turns a line round sets aside only what rested on it (F11).** When a "nahi" comes or goes, or the line is about something else now, a guess left without a quote goes, and so do the lines about it. They stay readable on the Strategist tab and never reach the brief.
+- **Two things still withdraw the whole strategy:** changing who said a line it quotes, and rewriting more than half of one.
+- **Amounts and dates in its lines are checked again** against the corrected call. One that is no longer said shows as `[check amount]` or `[check date]`.
+- **What stands is worked out on every read, not saved.** So undoing a fix restores the strategy exactly, and one that an earlier version withdrew comes back by itself.
+- **The review still follows §7.5.** A finding whose quoted words changed is removed until Gemini judges the call again.
+
 ## Detectors
 
 - **Narrowed phrases** that fired on ordinary talk: "100%", "saath", "aaj hi", "aaj tak", "zindagi bhar", "chahiye". "Kya" at the start of a line is a yes/no question.
@@ -66,7 +75,7 @@ One line each: what I chose where the spec was silent, unclear, or looked risky.
 - **Requests are kept apart from promises.** "Exam ka schedule bhi check kar dijiyega" is something they asked, until I agree.
 - **An answer about another topic is "partly answered".** Asked again later, the question reopens.
 - **What I choose at import beats the number in the file name.** Families share numbers.
-
+- **A guess goes back to the record it had**, whichever call supports it now. So when a correction removes one of two similar guesses, my mark on it doesn't move to the other.
 - **"Don't contact" applies to plans already made**, not only to new ones. The state today decides what's shown.
 
 ## Listen-again queue
