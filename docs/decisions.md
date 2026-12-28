@@ -85,6 +85,12 @@ One line each: what I chose where the spec was silent, unclear, or looked risky.
 - **Hard flags first, at most two lines of a kind, eight in all.** The point is to check a few lines, not the call.
 - **It asks about "nahi" whether it's there or not.** A dropped one is the mistake that flips the advice.
 
+## Long lists
+
+- **A screenful first.** The calls list draws the rows I can see at once and adds the rest 80 at a time, one step per frame. Laying out 500 rows took longer than everything else on the page together.
+- **Two hidden rows hold the column widths.** They contain the widest entry of every column, so nothing slides sideways when a longer one arrives. Screen readers and the keyboard skip them.
+- **A redraw in place draws everything at once.** Half a list can't be scrolled back to where I was when another tab saves.
+
 ## Left out, on purpose
 
 - **CSV export.** One test in §15.2 mentions it and nothing else does.

@@ -36,6 +36,7 @@ Exact messages for a sample call: `docs/messages/`. Choices I made: `docs/decisi
 ## Changed in the review
 
 - **A small wording fix now keeps the review and the strategy**, in the corrected words. Only what rested on a line the fix turned round ("hai" to "nahi hai") goes. The rule is in `src/domain/validate/linefix.ts`, and is used by `relations.ts` for reviews and `src/domain/strategy.ts` for strategies.
+- **The calls list shows a screenful first**, then the rest, so 500 calls open well inside the budget (`src/ui/components/longtable.ts`).
 - **Fixed on the way:**
   - After "I said this", my own words could still count as the learner's worry in the brief.
   - Correcting a promise's time dropped the due time instead of moving it.
@@ -48,14 +49,15 @@ Exact messages for a sample call: `docs/messages/`. Choices I made: `docs/decisi
 |---|---|
 | Types, lint, `dist/` up to date | Clean |
 | Unit tests, including fixtures F1 to F15 | 422 passed, 0 failed |
-| Browser tests | 54 passed, 0 failed |
+| Browser tests | 62 passed, 0 failed |
 | Every harmless word of the full sample call (F2), changed one at a time: 403 | No rating or question lost, no score moved. Before: 173 lost a rating, 81 moved the score |
 | A vault made by the first version, opened in this one | Opens, and what small fixes had removed is back |
 | Commit check, every tracked file | 6 of 6 patterns clean |
 | First load | 138 KB gzipped (budget 300 KB) |
-| 500 calls: open the list | 169 ms in the middle of 12 runs. Ten were under the 200 ms budget, two took 202 and 229 ms |
-| 500 calls: open a call of 130 lines | 67 ms (budget 300 ms) |
-| 500 calls: memory while unlocked | 3.8 MB (budget 80 MB) |
+| 500 calls: open the list | 89 ms to the first screenful (budget 200 ms), never over 129 ms in 24 tries. Before: 169 ms, and over budget in 2 of 12 |
+| 500 calls: every row in place | 225 ms, longest pause 30 ms |
+| 500 calls: open a call of 130 lines | 32 ms (budget 300 ms) |
+| 500 calls: memory while unlocked | 4 MB (budget 80 MB) |
 | Relay's own work while idle | 0 ms in 20 seconds |
 
 Speeds are from a cloud Linux machine, not the MacBook.
@@ -69,7 +71,6 @@ Speeds are from a cloud Linux machine, not the MacBook.
 - **Not tried on a Mac.** Tested in Chromium on Linux. The server, the start file and the separate Chrome profile are written for macOS but haven't run there.
 - **File names from Smartflo are a guess.** Relay looks for a 10-digit number and a date or time. What it misses can be filled in by hand: the time and the learner at import, the number on the learner's page.
 - **Gemini's times are whole seconds**, so pauses and interruptions are approximate and replies under 0.3 seconds aren't counted.
-- **The list of 500 calls sits near its 200 ms budget** on the cloud machine, and now and then goes over. Laying out every row at once takes most of it. Drawing the first screenful first brought it to about 80 ms in a trial. Not done yet.
 - **One call at a time.** The batch screen is Phase 2.
 - **Meetings, outcomes, playbook, practice, baseline:** the records exist, the screens don't. So a strategy's memory has only this learner's earlier calls, similar calls and my lessons.
 
