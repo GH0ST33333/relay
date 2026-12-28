@@ -57,6 +57,7 @@ test("F11: one missed 'nahi', heard and fixed, changes the advice", async (t) =>
   await shot(page, "24-f11-fixing")
   await click(page, "Save the correct words")
   await page.getByLabel("Correct words").waitFor({ state: "detached" })
+  assert.doesNotMatch(await page.locator(".summary").innerText(), /EMI/)
   await tab(page, "Strategist")
   assert.match(await page.locator("#tab-panel").innerText(), /Withdrawn\./)
   await shot(page, "25-f11-withdrawn")

@@ -41,6 +41,7 @@ export class App {
     window.addEventListener("hashchange", () => {
       window.scrollTo(0, 0)
       this.clearErrors()
+      for (const kept of this.view.values()) if (kept instanceof ClipPlayer) kept.pause()
       void this.render()
     })
     for (const type of ["pointerdown", "keydown"] as const) window.addEventListener(type, () => this.vault.touch(), { passive: true, capture: true })
@@ -84,7 +85,8 @@ export class App {
     // Stops any sound and lets go of the recording's address in memory.
     for (const kept of this.view.values()) if (kept instanceof ClipPlayer) kept.dispose()
     this.view.clear()
-    for (const dialog of document.querySelectorAll("dialog")) dialog.remove()
+    // Answered "no" rather than just removed: whatever asked is still waiting, and nothing else can run until it hears back.
+    for (const dialog of document.querySelectorAll("dialog")) dialog.dispatchEvent(new Event("cancel", { cancelable: true }))
     this.page.replaceChildren()
     this.toasts.replaceChildren()
     this.shown = ""

@@ -50,6 +50,7 @@ export function deriveReview(source: ReviewSource, ctx: ReviewContext): { review
   const cleanLine = (line: string | null, path: string) => suggested(line, path, said, report)
   const moments = checkMoments(source, rel, report, ctx)
   const ratings = checkRatings(source, rel, report, ctx, cleanLine)
+  const questions = checkQuestions(source, rel, report)
   const instructed = turns.filter((t) => isInstructionLike(t.text))
 
   const review: DerivedReview = {
@@ -63,14 +64,14 @@ export function deriveReview(source: ReviewSource, ctx: ReviewContext): { review
     moments,
     flags: checkFlags(source, rel, report, ctx, detectorCandidates),
     learnerSnapshot: checkSnapshot(source, rel, report),
-    questions: checkQuestions(source, rel, report),
+    questions,
     promises: checkPromises(source, rel, report, ctx.callStartedAt),
     decisiveMoments: source.decisiveMoments.flatMap((m, i): DecisiveMoment[] => {
       const evidence = rel.evidence(m.evidence, `decisiveMoments[${i}].evidence`, "anyone")
       return rel.turn(m.turnId) && evidence.length ? [{ turnId: m.turnId, direction: m.direction, summary: m.summary, evidence }] : []
     }),
     openness: source.openness.flatMap((p): OpennessPoint[] => (rel.turn(p.turnId) ? [{ turnId: p.turnId, value: p.value as OpennessPoint["value"], cause: p.cause }] : [])),
-    coaching: checkCoaching(source, rel, report, cleanLine),
+    coaching: checkCoaching(source, questions, rel, report, cleanLine),
     detectorCandidates,
   }
   return { review, report }
@@ -448,24 +449,26 @@ export function asSaid(dueWords: string, line: string): string | null {
 
 // ---------------------------------------------------------------- Coaching
 
-function checkCoaching(source: ReviewSource, rel: Relations, report: Reporter, cleanLine: (line: string | null, path: string) => string | null): Coaching {
+function checkCoaching(source: ReviewSource, questions: readonly QuestionObservation[], rel: Relations, report: Reporter, cleanLine: (line: string | null, path: string) => string | null): Coaching {
   const c = source.coaching
   const said = factsSaid(rel.turns.map((t) => t.text))
+  const keep = c.keep.map((k, i) => {
+    const evidence = rel.evidence(k.evidence, `coaching.keep[${i}].evidence`, "anyone")
+    return evidence.length ? { text: described(k.text, `coaching.keep[${i}]`, said, report), evidence } : null
+  })
+  const fix = c.fix.map((f, i) => {
+    const evidence = rel.evidence(f.evidence, `coaching.fix[${i}].evidence`, "anyone")
+    const betterLine = cleanLine(f.betterLine, `coaching.fix[${i}].betterLine`)
+    return evidence.length && betterLine ? { text: described(f.text, `coaching.fix[${i}]`, said, report), evidence, betterLine } : null
+  })
+  const left = <T>(list: readonly (T | null)[]) => list.filter((x): x is T => x !== null)
+  // The 30-second lines carry no quotes, so each stands only while the first point it sums up does. After that, the best point left.
+  const headline = (given: string, points: readonly ({ text: string } | null)[]) => (points[0] === null ? left(points)[0]?.text ?? "" : described(given, "coaching.thirtySecond", said, report))
   return {
-    keep: c.keep.flatMap((k, i) => {
-      const evidence = rel.evidence(k.evidence, `coaching.keep[${i}].evidence`, "anyone")
-      return evidence.length ? [{ text: described(k.text, `coaching.keep[${i}]`, said, report), evidence }] : []
-    }),
-    fix: c.fix.flatMap((f, i) => {
-      const evidence = rel.evidence(f.evidence, `coaching.fix[${i}].evidence`, "anyone")
-      const betterLine = cleanLine(f.betterLine, `coaching.fix[${i}].betterLine`)
-      return evidence.length && betterLine ? [{ text: described(f.text, `coaching.fix[${i}]`, said, report), evidence, betterLine }] : []
-    }),
-    practiseLine: cleanLine(c.practiseLine, "coaching.practiseLine"),
+    keep: left(keep), fix: left(fix), practiseLine: cleanLine(c.practiseLine, "coaching.practiseLine"),
     thirtySecond: {
-      strongest: described(c.thirtySecond.strongest, "coaching.thirtySecond", said, report),
-      fix: described(c.thirtySecond.fix, "coaching.thirtySecond", said, report),
-      openQuestion: c.thirtySecond.openQuestion,
+      strongest: headline(c.thirtySecond.strongest, keep), fix: headline(c.thirtySecond.fix, fix),
+      openQuestion: questions.some((q) => q.status !== "answered" && q.status !== "withdrawn") ? c.thirtySecond.openQuestion : null,
     },
   }
 }

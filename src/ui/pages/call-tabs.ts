@@ -316,7 +316,7 @@ export function rawTab(app: App, v: CallView): HTMLElement {
     h("section", { class: "block" }, h("h2", null, "What Relay changed or threw out"), reportLists(v, r.validation),
       // Right after an answer the same offer is at the top of the page.
       !lastResult(app, v.call.id) && repairOffer(app, v, v.packet?.stage ?? "review", v.packet?.stage === "strategy" ? v.plan?.validation.repairMessage ?? null : r.validation.repairMessage)),
-    r.limitations.length > 0 && h("section", { class: "block" }, h("h2", null, "Limits of this review"), h("ul", { class: "lines" }, r.limitations.map((l) => h("li", null, l)))),
+    r.limitations.length > 0 && h("section", { class: "block" }, h("h2", null, "Limits of this review"), h("ul", { class: "lines" }, r.limitations.map((l) => h("li", null, atTimes(l, v.transcript?.turns ?? []))))),
     h("section", { class: "block" }, h("h2", null, "Measurements"), h("p", { class: "quiet" }, m.timedUnavailable ?? "Approximate: Gemini's times are whole seconds."), facts([
       ["You talked", pct(m.talkShare)], ["Your longest stretch", sec(m.longestCounsellorSec)], ["Their longest stretch", sec(m.longestLearnerSec)], ["Questions you asked", m.counsellorQuestions], ["Open questions", pct(m.openQuestionShare)], ["Reflections per question", m.reflectionToQuestion === null ? "Unavailable" : m.reflectionToQuestion.toFixed(1)],
       ["Typical pause before you spoke", sec(m.medianGapSec)], ["Replies under 0.3 s", m.quickReplies ?? "Can't be measured from whole seconds"], ["Times you spoke over them", m.interruptions ?? "Unavailable"], ["Pitches before a need", m.prematurePitches], ["Open questions before the fee", m.openQuestionsBeforeFee ?? "No fee given"],

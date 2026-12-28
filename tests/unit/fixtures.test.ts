@@ -189,6 +189,8 @@ describe("F11. A dropped 'nahi'", () => {
     assert.equal(fixed.review.stale, true)
     assert(!fixed.review.coaching.fix.some((f) => /EMI worry/.test(f.text)))
     assert(fixed.review.coaching.fix.some((f) => /exam question/.test(f.text)))
+    assert.match(r.review.coaching.thirtySecond.fix, /EMI/)
+    assert.equal(fixed.review.coaching.thirtySecond.fix, fixed.review.coaching.fix[0]?.text, "the headline falls with the point it summed up")
     assert.deepEqual(fixed.review.decisiveMoments, [])
   })
   test("the strategy's EMI guess loses its evidence too", () => {

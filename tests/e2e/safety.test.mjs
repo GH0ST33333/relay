@@ -2,7 +2,7 @@
 import { after, test } from "node:test"
 import assert from "node:assert/strict"
 import { join } from "node:path"
-import { button, chromium, click, closeBrowser, copyMessage, createVault, folder, fresh, freshAnswer, importRecording, openCall, openDemo, ORIGIN, paste, profile, tab, toneRecording, unlock } from "./helpers.mjs"
+import { button, chromium, click, closeBrowser, copyMessage, createVault, folder, fresh, freshAnswer, importRecording, openCall, openDemo, ORIGIN, PASS, paste, profile, tab, toneRecording, unlock } from "./helpers.mjs"
 
 after(closeBrowser)
 
@@ -30,6 +30,29 @@ test("locks itself after 15 idle minutes and leaves nothing on the page", async 
   await page.clock.fastForward("00:20")
   await button(page, "Unlock").waitFor()
   assert.match(await page.locator("main").innerText(), /Locked after a while without activity/)
+})
+
+test("locking while Relay is asking a question leaves nothing stuck", async (t) => {
+  const { page } = await profile(t)
+  await page.clock.install({ time: new Date("2026-12-28T10:00:00+05:30") })
+  await page.reload()
+  await createVault(page)
+  await page.getByRole("link", { name: "Settings" }).click()
+  const saving = page.waitForEvent("download")
+  await click(page, "Back up now")
+  const file = await (await saving).path()
+  await page.getByText("Last backup: ").waitFor()
+  await page.getByText("Restore from a backup").click()
+  await page.getByLabel("Backup file").setInputFiles(file)
+  await page.getByLabel("Passphrase it was made with").fill(PASS)
+  await click(page, "Restore")
+  await page.getByRole("dialog").waitFor()
+  await page.clock.fastForward("15:10")
+  await unlock(page)
+  await page.getByLabel("Lock after no activity for").selectOption("30")
+  await page.locator(".toast", { hasText: "Saved." }).waitFor()
+  await click(page, "Lock")
+  await button(page, "Unlock").waitFor()
 })
 
 test("a hostile line in a call is only ever text", async (t) => {
