@@ -81,6 +81,25 @@ test("if Gemini's box is too small, the message goes as a file, and holds nothin
   assert.equal(await copyText(page), "Follow the instructions in the attached text file exactly. The recording is attached too.")
 })
 
+test("a half-typed fix survives everything else I click, and another tab saving", async (t) => {
+  const page = await imported(t)
+  await paste(page, freshAnswer(await copyMessage(page)))
+  await accepted(page)
+  await page.locator("#turn-t014").hover()
+  await page.locator("#turn-t014").getByRole("button", { name: /Fix/ }).click()
+  await page.getByLabel("Words", { exact: true }).fill("Umm... thoda zyada")
+  await page.getByLabel("Speaker", { exact: true }).selectOption("other")
+  await page.getByLabel("Who is it?").fill("friend")
+  await tab(page, "Raw")
+  await tab(page, "Scores")
+  await click(page, "Speakers are right")
+  await page.getByText("Check that the speaker labels are right").waitFor({ state: "detached" })
+  assert.equal(await page.getByLabel("Words", { exact: true }).inputValue(), "Umm... thoda zyada")
+  await click(page.locator("#turn-t014"), "Save")
+  await page.locator(".turn--editing").waitFor({ state: "detached" })
+  assert.match(await page.locator("#turn-t014").innerText(), /Friend[\s\S]*Umm\.\.\. thoda zyada/)
+})
+
 test("two calls: one waits at a time, and an answer to the other is named as such", async (t) => {
   const page = await imported(t, 2)
   const two = await copyMessage(page)

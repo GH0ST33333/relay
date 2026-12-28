@@ -9,7 +9,7 @@ import { HYPOTHESIS_KINDS, type ContactStateKind, type LearnerHypothesis, type P
 import { BACKUP_NOTE, planLearnerDeletion, runDeletion } from "../../services/deletion"
 import { dismissCue, learnerView, mergeQuestion, setContactState, setHypothesis, setPhone, setPromiseState, setQuestionStatus, updateLearner, type LearnerView } from "../../services/learners"
 import type { App } from "../app"
-import { button, chip, confirmDialog, CONTACT, empty, field, humanise, integrityChip, scoreText, section, select } from "../components/common"
+import { button, chip, confirmDialog, CONTACT, draft, empty, field, humanise, integrityChip, scoreText, section, select } from "../components/common"
 import { h } from "../dom"
 import { nextStep } from "./calls"
 
@@ -124,13 +124,13 @@ function stall(v: LearnerView): HTMLElement | null {
 
 function details(app: App, v: LearnerView): HTMLElement {
   const l = v.learner
-  const name = h("input", { type: "text", id: "name", value: l.displayName ?? "", "data-draft": l.displayName ?? "", maxlength: 80, autocomplete: "off" })
-  const phone = h("input", { type: "text", id: "phone", "data-draft": "", inputmode: "tel", autocomplete: "off", placeholder: l.phoneLast4 ? `Saved, ends ${l.phoneLast4}` : "10 digits" })
-  const notes = h("textarea", { id: "notes", rows: 3, value: l.notes, "data-draft": l.notes })
-  const hide = h("input", { type: "text", id: "hide", autocomplete: "off", maxlength: 80 })
+  const name = draft(h("input", { type: "text", id: "name", value: l.displayName ?? "", maxlength: 80, autocomplete: "off" }))
+  const phone = draft(h("input", { type: "text", id: "phone", inputmode: "tel", autocomplete: "off", placeholder: l.phoneLast4 ? `Saved, ends ${l.phoneLast4}` : "10 digits" }))
+  const notes = draft(h("textarea", { id: "notes", rows: 3, value: l.notes }))
+  const hide = draft(h("input", { type: "text", id: "hide", autocomplete: "off", maxlength: 80 }))
   const c = l.contactState
   const until = h("input", { type: "date", id: "until", value: c.resumeAt?.slice(0, 10) ?? "" })
-  const channel = h("input", { type: "text", id: "channel", value: c.channel ?? "WhatsApp", maxlength: 30 })
+  const channel = draft(h("input", { type: "text", id: "channel", value: c.channel ?? "WhatsApp", maxlength: 30 }))
   const setState = (state: ContactStateKind) => app.act(() => setContactState(app.ctx, l.id, { state, channel: state === "channel_only" ? channel.value.trim() || "WhatsApp" : null, source: "me", resumeAt: null }), "Saved. The brief follows it.")
   const date = () => {
     const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(until.value)
@@ -149,7 +149,7 @@ function details(app: App, v: LearnerView): HTMLElement {
 
   async function addHidden(as: "LEARNER" | "ADDRESS") {
     const text = hide.value.trim()
-    if (text) await app.act(() => updateLearner(app.ctx, l.id, { hidden: [...l.hidden, { text, as }] }), "It will be hidden from now on.")
+    if (text) await app.act(async () => { const r = await updateLearner(app.ctx, l.id, { hidden: [...l.hidden, { text, as }] }); if (r.ok) hide.value = ""; return r }, "It will be hidden from now on.")
   }
   async function remove() {
     const plan = await planLearnerDeletion(app.ctx, l.id)

@@ -34,6 +34,15 @@ export function integrityChip(status: IntegrityStatus): HTMLElement {
 
 export const chip = (label: string, tone: "plain" | "good" | "warn" | "bad" | "learner" | "open" = "plain") => h("span", { class: `chip chip--${tone}` }, label)
 
+/**
+ * For anything I type or pick before saving: a redraw keeps it (App.remember). The saved value is noted on the control, so
+ * once it's saved, or changed somewhere else, the new value wins.
+ */
+export function draft<T extends HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(control: T): T {
+  control.dataset.draft = control.value
+  return control
+}
+
 let ids = 0
 /** A labelled control. `hint` sits under it and is read out with it. */
 export function field(label: string, control: HTMLElement, hint?: string | null): HTMLElement {

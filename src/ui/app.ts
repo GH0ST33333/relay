@@ -18,6 +18,8 @@ import { banner, button } from "./components/common"
 import { jumpTo } from "./components/evidence"
 import { ClipPlayer } from "./components/player"
 
+type Control = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+
 export class App {
   /** What's open, selected or half-typed on the current pages. Gone as soon as the vault locks. */
   readonly view = new Map<string, unknown>()
@@ -236,8 +238,7 @@ export class App {
     const active = document.activeElement
     return {
       open: new Map(this.sections().map(([key, el]) => [key, el.open])),
-      // `data-draft` holds the saved value, so a difference is something I typed and haven't saved.
-      typed: [...this.page.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("[data-draft]")].filter((el) => el.value !== el.dataset.draft).map((el) => ({ id: el.id, saved: el.dataset.draft, value: el.value })),
+      typed: [...this.page.querySelectorAll<Control>("[data-draft]")].filter((el) => el.value !== el.dataset.draft).map((el) => ({ id: el.id, saved: el.dataset.draft, value: el.value })),
       scroll: [...document.querySelectorAll<HTMLElement>("[data-keep]")].map((el) => [el.dataset.keep ?? "", el.scrollTop] as const),
       focus: active instanceof HTMLElement && active.id ? active.id : null,
       caret: active instanceof HTMLTextAreaElement || (active instanceof HTMLInputElement && active.type === "text") ? active.selectionStart : null,
@@ -247,8 +248,10 @@ export class App {
   private restore(keep: ReturnType<App["remember"]>) {
     for (const [key, el] of this.sections()) el.open = keep.open.get(key) ?? el.open
     for (const { id, saved, value } of keep.typed) {
-      const el = document.getElementById(id)
-      if ((el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) && el.dataset.draft === saved) el.value = value
+      const el = document.getElementById(id) as Control | null
+      if (!el || el.dataset.draft !== saved) continue
+      el.value = value
+      for (const type of ["input", "change"]) el.dispatchEvent(new Event(type))
     }
     for (const [key, top] of keep.scroll) {
       const el = document.querySelector<HTMLElement>(`[data-keep="${key}"]`)

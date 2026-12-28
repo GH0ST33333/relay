@@ -4,7 +4,7 @@ import type { Speaker, Turn } from "../../domain/types"
 import { editTurn, type CallView } from "../../services/calls"
 import type { App } from "../app"
 import { h, spoken } from "../dom"
-import { button, plural, select } from "./common"
+import { button, draft, plural, select } from "./common"
 import { marksFor, speakerName } from "./evidence"
 
 type Note = { sign: string; label: string; tone: "flag" | "open" | "moment" | "turning" }
@@ -47,11 +47,11 @@ function line(app: App, v: CallView, turn: Turn): HTMLElement {
 }
 
 function editor(app: App, v: CallView, turn: Turn): HTMLElement {
-  const words = h("textarea", { id: "edit-words", rows: 3, "aria-label": "Words", value: turn.text })
+  const words = draft(h("textarea", { id: "edit-words", rows: 3, "aria-label": "Words", value: turn.text }))
   let speaker: Speaker = turn.speaker
   let other = turn.otherLabel ?? ""
-  const label = h("input", { type: "text", id: "edit-other", placeholder: "parent, spouse…", "aria-label": "Who is it?", value: other, hidden: speaker !== "other", on: { input: () => { other = label.value } } })
-  const who = select<Speaker>("edit-speaker", [["counsellor", "You"], ["learner", "Learner"], ["other", "Someone else"], ["unknown", "Unclear"]], speaker, (s) => { speaker = s; label.hidden = s !== "other" }, "Speaker")
+  const label = draft(h("input", { type: "text", id: "edit-other", placeholder: "parent, spouse…", "aria-label": "Who is it?", value: other, hidden: speaker !== "other", on: { input: () => { other = label.value } } }))
+  const who = draft(select<Speaker>("edit-speaker", [["counsellor", "You"], ["learner", "Learner"], ["other", "Someone else"], ["unknown", "Unclear"]], speaker, (s) => { speaker = s; label.hidden = s !== "other" }, "Speaker"))
   const close = () => app.view.delete("editing")
   const save = () => app.act(async () => {
     const result = await editTurn(app.ctx, v.call.id, turn.id, { text: words.value, speaker, otherLabel: speaker === "other" ? other.trim() || null : null })

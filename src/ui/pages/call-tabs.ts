@@ -11,7 +11,7 @@ import { approveLesson, discardLesson } from "../../services/memory"
 import { decideFlag, judgeMoment, overrideRating } from "../../services/review"
 import { activeRubric } from "../../services/rubrics"
 import type { App } from "../app"
-import { button, chip, empty, field, humanise, scoreText, select } from "../components/common"
+import { button, chip, draft, empty, field, humanise, scoreText, select } from "../components/common"
 import { atTimes, jumpTo, MARKS_LEGEND, quote, quotes, speakerName } from "../components/evidence"
 import { exchangePanel, lastResult, repairOffer, reportLists } from "../components/exchange"
 import { ClipPlayer } from "../components/player"
@@ -70,7 +70,7 @@ function checkCard(app: App, v: CallView, item: QueueItem, player: ClipPlayer | 
   const how = player ? ("audio" as const) : ("without_audio" as const)
   const end = turn.endMs ?? turns[at + 1]?.startMs ?? (turn.startMs ?? 0) + 8000
   const run = (work: () => Promise<{ ok: boolean; message?: string }>, done: string) => () => void app.act(work, done)
-  const words = h("textarea", { rows: 2, id: `fix-${turn.id}`, "aria-label": "Correct words", value: turn.text })
+  const words = draft(h("textarea", { rows: 2, id: `fix-${turn.id}`, "aria-label": "Correct words", value: turn.text }))
   const fixing = app.view.get(`fixing:${v.call.id}`) === turn.id
   return h("li", { class: "card" },
     h("p", { class: "card__meta" }, h("button", { type: "button", class: "link time", on: { click: () => jumpTo(turn.id) } }, showClock(turn.startMs)), speakerName(turn), ...item.reasons.slice(0, 2).map((r) => chip(REASON_TEXT[r], r === "hard_flag" ? "bad" : "warn"))),
@@ -133,7 +133,7 @@ function ratingForm(app: App, v: CallView, c: Criterion, r: CriterionRating): HT
   const start = r.myOverride ?? { status: r.status, rating: r.rating }
   let value = start.status === "rated" ? String(start.rating) : start.status
   let reason: CorrectionReason = "too_harsh"
-  const note = h("input", { type: "text", id: "rating-note", maxlength: 200 })
+  const note = draft(h("input", { type: "text", id: "rating-note", maxlength: 200 }))
   const close = () => app.view.delete(`rating:${v.call.id}`)
   const save = () => app.act(async () => {
     const mine: MyRating = value === "na" || value === "unknown" ? { status: value, rating: null, note: note.value.trim() } : { status: "rated", rating: Number(value) as MyRating["rating"], note: note.value.trim() }
@@ -145,8 +145,8 @@ function ratingForm(app: App, v: CallView, c: Criterion, r: CriterionRating): HT
     return result
   }, "Saved. Scores use your rating.")
   return h("div", { class: "form" },
-    field("Your rating", select("rating-value", [["0", "0"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["na", "Doesn't apply"], ["unknown", "Unknown"]], value, (x) => { value = x })),
-    field("Why", select<CorrectionReason>("rating-reason", REASONS.rating.map((x) => [x.code, x.label] as const), reason, (x) => { reason = x })),
+    field("Your rating", draft(select("rating-value", [["0", "0"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["na", "Doesn't apply"], ["unknown", "Unknown"]], value, (x) => { value = x }))),
+    field("Why", draft(select<CorrectionReason>("rating-reason", REASONS.rating.map((x) => [x.code, x.label] as const), reason, (x) => { reason = x }))),
     field("In a few words", note, "Relay can turn this into a rule for future reviews. You approve the wording first."),
     h("div", { class: "actions" }, button("Save", () => void save(), "main"), button("Cancel", () => { close(); void app.render() }, "quiet")))
 }
@@ -157,7 +157,7 @@ const offerLesson = (app: App, v: CallView, lesson: Lesson | null) => { if (less
 export function lessonPrompt(app: App, v: CallView): HTMLElement | null {
   const lesson = app.view.get(`lesson:${v.call.id}`) as Lesson | undefined
   if (!lesson) return null
-  const text = h("textarea", { id: "lesson-text", rows: 2, value: lesson.text, "aria-label": "Rule for future reviews" })
+  const text = draft(h("textarea", { id: "lesson-text", rows: 2, value: lesson.text, "aria-label": "Rule for future reviews" }))
   const close = () => app.view.delete(`lesson:${v.call.id}`)
   return h("div", { class: "note" }, h("p", null, h("strong", null, "Use this as a rule in future reviews?"), " Gemini will read it with every call it fits."), text,
     h("div", { class: "actions" }, button("Use this rule", () => void app.act(async () => { await approveLesson(app.ctx, lesson.id, text.value); close() }, "Added. You can switch it off in Settings."), "main"), button("No, discard it", () => void app.act(async () => { await discardLesson(app.ctx, lesson.id); close() }), "quiet")))
@@ -288,9 +288,9 @@ function flagCard(app: App, v: CallView, f: IntegrityFlag, rubric: Rubric): HTML
 /** §13.2: disagreeing always asks why, and the reason can become a rule. */
 function reasonForm(app: App, v: CallView, kind: "flag" | "moment", reasons: readonly { code: CorrectionReason; label: string }[], save: (reason: CorrectionReason, note: string) => ReturnType<typeof decideFlag>, done: string): HTMLElement {
   let reason: CorrectionReason = reasons[0]?.code ?? "other"
-  const note = h("input", { type: "text", id: `${kind}-note`, maxlength: 200 })
+  const note = draft(h("input", { type: "text", id: `${kind}-note`, maxlength: 200 }))
   const close = () => app.view.delete(`${kind}:${v.call.id}`)
-  return h("div", { class: "form" }, field("Why", select<CorrectionReason>(`${kind}-reason`, reasons.map((r) => [r.code, r.label] as const), reason, (x) => { reason = x })), field("In a few words", note),
+  return h("div", { class: "form" }, field("Why", draft(select<CorrectionReason>(`${kind}-reason`, reasons.map((r) => [r.code, r.label] as const), reason, (x) => { reason = x }))), field("In a few words", note),
     h("div", { class: "actions" }, button("Save", () => void app.act(async () => {
       const result = await save(reason, note.value)
       if (result.ok) {

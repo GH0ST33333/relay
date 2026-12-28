@@ -11,7 +11,7 @@ import { CONSENTS, loadSettings, missingConsents, passphraseHint, saveSettings, 
 import { storageInfo } from "../../services/start"
 import { BUILD } from "../../services/vault"
 import type { App } from "../app"
-import { button, checkbox, chip, confirmDialog, empty, field, plural, section, select } from "../components/common"
+import { button, checkbox, chip, confirmDialog, draft, empty, field, plural, section, select } from "../components/common"
 import { h } from "../dom"
 import { THREAT } from "./lock"
 
@@ -118,7 +118,7 @@ async function weights(app: App): Promise<HTMLElement> {
 async function lessons(app: App): Promise<HTMLElement> {
   const list = await listLessons(app.ctx)
   return section("Lessons", h("p", { class: "quiet" }, "Rules from your corrections. Only the ones you approved are sent, up to 20 with each message."), list.length ? h("ul", { class: "cards" }, list.map((l) => {
-    const text = h("textarea", { id: `lesson-${l.id}`, rows: 2, value: l.text, "aria-label": "Rule", readonly: l.approved || !app.writable })
+    const text = draft(h("textarea", { id: `lesson-${l.id}`, rows: 2, value: l.text, "aria-label": "Rule", readonly: l.approved || !app.writable }))
     return h("li", { class: "card" }, h("p", { class: "card__meta" }, l.approved ? chip(l.active ? "In use" : "Switched off", l.active ? "good" : "plain") : chip("Waiting for you", "warn"), h("span", { class: "quiet" }, `Used in ${plural(l.timesApplied, "message")} · from ${plural(l.fromCorrectionIds.length, "correction")}`)), text,
       app.writable && h("div", { class: "actions" }, l.approved ? button(l.active ? "Switch off" : "Switch on", () => void app.act(async () => switchLesson(app.ctx, l.id, !l.active))) : button("Approve", () => void app.act(async () => approveLesson(app.ctx, l.id, text.value), "Approved."), "main"), button("Delete", () => void app.act(async () => { await discardLesson(app.ctx, l.id) }, "Deleted."), "quiet")))
   })) : empty("None yet. Relay suggests one when you change a rating or disagree with a flag."))
@@ -128,7 +128,7 @@ async function lessons(app: App): Promise<HTMLElement> {
 
 async function home(app: App, profile: string, origin: string): Promise<HTMLElement> {
   const { usedBytes, persisted } = await storageInfo().catch(() => ({ usedBytes: null, persisted: false }))
-  const name = h("input", { type: "text", id: "profile-name", value: profile, maxlength: 60 })
+  const name = draft(h("input", { type: "text", id: "profile-name", value: profile, maxlength: 60 }))
   return section("Where this vault lives", h("dl", { class: "facts" }, h("dt", null, "Address"), h("dd", { class: "time" }, origin), h("dt", null, "Space used"), h("dd", null, usedBytes === null ? "Unknown" : `${(usedBytes / 1024 / 1024).toFixed(1)} MB`),
     h("dt", null, "Protected from clean-up"), h("dd", null, persisted ? "Yes. The browser won't clear it to free up space." : "Not yet. The browser may clear it if the disk gets very full, so keep backups. It usually changes to yes after you've used Relay for a while.")),
   field("Browser profile", name, "A page can't read this itself. It's saved in backups so you restore to the right place."), h("div", { class: "actions" }, button("Save name", () => void app.act(async () => { await saveSettings(app.ctx, { browserProfile: name.value.trim() }) }, "Saved."))),

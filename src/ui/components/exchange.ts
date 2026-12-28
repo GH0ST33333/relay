@@ -11,7 +11,7 @@ import { saveSettings } from "../../services/settings"
 import { markCopied, preparePacket, setAside, submitAnswer, unfinished, type Submitted } from "../../services/review"
 import type { App } from "../app"
 import { h } from "../dom"
-import { button, field, plural } from "./common"
+import { button, draft, field, plural } from "./common"
 import { atTimes } from "./evidence"
 
 export const KEEP_ACTIVITY = "Before you upload: in Gemini, turn Keep Activity off or use a temporary chat. With it on, Google says human reviewers may see chats and files, and reviewed ones can be kept for up to three years even if you delete them."
@@ -96,8 +96,8 @@ async function copy(app: App, v: CallView, packet: Packet, asFile = false) {
 
 function pasteBox(app: App, v: CallView, packet: Packet, label: string): HTMLElement {
   const key = `paste:${v.call.id}`
-  const box = h("textarea", { id: "answer", rows: 5, spellcheck: "false", value: String(app.view.get(key) ?? ""), on: { input: () => app.view.set(key, box.value) } })
-  const model = h("input", { type: "text", id: "model", value: v.settings.geminiModel, maxlength: 60, autocomplete: "off" })
+  const box = draft(h("textarea", { id: "answer", rows: 5, spellcheck: "false", value: String(app.view.get(key) ?? ""), on: { input: () => app.view.set(key, box.value) } }))
+  const model = draft(h("input", { type: "text", id: "model", value: v.settings.geminiModel, maxlength: 60, autocomplete: "off" }))
   const check = () => app.act(async () => {
     if (!box.value.trim()) return { ok: false, message: "Paste Gemini's answer first." }
     const used = model.value.trim()
@@ -105,7 +105,10 @@ function pasteBox(app: App, v: CallView, packet: Packet, label: string): HTMLEle
     const result = await submitAnswer(app.ctx, v.call.id, box.value, used || null)
     if (!result.ok) return result
     setResult(app, v.call.id, result.value)
-    if (result.value.kind !== "rejected") app.view.delete(key)
+    if (result.value.kind !== "rejected") {
+      box.value = ""
+      app.view.delete(key)
+    }
     if (result.value.kind === "accepted") app.view.delete(`stage:${v.call.id}`)
   }).then(() => showResult(lastResult(app, v.call.id)))
   const own = app.demo ? sampleFor(v.call.source.fileName) : null
