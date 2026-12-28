@@ -42,7 +42,7 @@ describe("evidence (§15.2)", () => {
   test("an invented quote is dropped, and a rating that had nothing else becomes unknown", () => {
     const r = change((s) => { s.review.ratings["A.discovery"] = { r: 4, why: "x", ev: ["g3|aapka budget kitna hai bataiye"] } })
     assert.deepEqual([rating(r, "A.discovery").status, rating(r, "A.discovery").rating], ["unknown", null])
-    assert.match(details(r.review.validation.rejections), /Quotes "aapka budget kitna hai bataiye" as t003, but t003 says/)
+    assert.match(details(r.review.validation.rejections), /"aapka budget kitna hai bataiye" was quoted from t003, but t003 says/)
   })
   test("with other good evidence left, the rating stands", () => {
     const r = change((s) => { s.review.ratings["A.discovery"] = { r: 4, why: "x", ev: ["g3|made up words here", "g5"] } })
@@ -52,11 +52,11 @@ describe("evidence (§15.2)", () => {
   test("a real quote under the wrong number is re-pointed, with a note", () => {
     const r = change((s) => { s.review.ratings["A.discovery"] = { r: 4, why: "x", ev: ["g9|MBA abhi kyun karna hai? Kya badalna hai aapko?"] } })
     assert.deepEqual(rating(r, "A.discovery").evidence.map((e) => e.turnId), ["t003"])
-    assert.match(details(r.review.validation.fixes), /was cited as t009; it is in t003/)
+    assert.match(details(r.review.validation.fixes), /was quoted from t009, but it was said at t003/)
   })
   test("a response that comes before the move is refused", () => {
     const r = change((s) => { s.review.ratings["B.implication"] = { r: 4, why: "x", ev: ["g11"], resp: ["g4"], landed: true } })
-    assert.match(details(r.review.validation.rejections), /t004 as their response, but it comes before/)
+    assert.match(details(r.review.validation.rejections), /The line at t004 was given as their response, but it comes before/)
     assert.deepEqual([rating(r, "B.implication").rating, rating(r, "B.implication").landed], [2, false])
   })
   test("the learner's words can't earn me a rating", () => {
@@ -72,6 +72,14 @@ describe("evidence (§15.2)", () => {
     const r = change((s) => { s.review.ratings["B.true_anchor"] = { r: 4, why: "x", ev: ["g17"], resp: ["g18"], landed: false } })
     assert.equal(rating(r, "B.true_anchor").rating, 2)
     assert.match(details(r.review.validation.fixes), /was rated 4, but the move didn't land. Counted as 2/)
+  })
+  test("a straight answer to a price question is never a miss; a monthly amount without the total still is (§9.4)", () => {
+    const answered = (line: string) => rating(change((s) => {
+      s.turns[18] = ["C", "04:35", "04:52", line]
+      s.review.ratings["B.true_anchor"] = { r: 1, why: "x", ev: ["g19"], resp: ["g20"], landed: false }
+    }), "B.true_anchor")
+    assert.equal(answered("Haan, EMI lagbhag 5,000 per month padegi, total wahi 1,20,000.").status, "na")
+    assert.deepEqual([answered("Haan, EMI lagbhag 5,000 per month padegi.").status, answered("Haan, EMI lagbhag 5,000 per month padegi.").rating], ["rated", 1])
   })
   test("a moment whose move was the learner's is dropped", () => {
     const r = change((s) => { s.review.moments = [{ t: "mirroring", move: ["g4"], resp: ["g6"], label: "added_detail", landed: true, alt: null }] })
@@ -218,7 +226,7 @@ describe("repair (§6.2, §6.3.4)", () => {
   const ids = { packetId: "pkt_x", callId: "cal_x", sourceRevision: 0, rubricVersion: "5.1.0" }
   test("the message names the exact problem in Gemini's own numbering, and asks for that part only", () => {
     const m = buildRepairMessage({ ids, stage: "review", problems: r.review.validation.rejections, gNumbers: g }) ?? ""
-    assert.match(m, /Quotes "made up words here" as g3, but g3 says "Sabse pehle, MBA abhi kyun karna hai\?/)
+    assert.match(m, /"made up words here" was quoted from g3, but g3 says "Sabse pehle, MBA abhi kyun karna hai\?/)
     assert.match(m, /SECTION: ratings \(only A.discovery\)/)
     assert.match(m, /"packetId": "pkt_x"/)
     assert.doesNotMatch(m, /\bt\d{3}\b/)

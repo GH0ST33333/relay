@@ -12,6 +12,7 @@ import { markCopied, preparePacket, setAside, submitAnswer, unfinished, type Sub
 import type { App } from "../app"
 import { h } from "../dom"
 import { button, field, plural } from "./common"
+import { atTimes } from "./evidence"
 
 export const KEEP_ACTIVITY = "Before you upload: in Gemini, turn Keep Activity off or use a temporary chat. With it on, Google says human reviewers may see chats and files, and reviewed ones can be kept for up to three years even if you delete them."
 const TOKEN = /\[(?:PHONE|EMAIL|LEARNER|OTHER_LEARNER|ID|ADDRESS)\]/g
@@ -126,7 +127,7 @@ export function resultPanel(app: App, v: CallView, packet: Packet | null, result
   const n = report.fixes.length + report.rejections.length
   return h("div", { class: `result result--${n ? "warn" : "good"}`, role: "status" },
     h("div", { class: "heading" }, h("h3", null, n ? `Accepted with ${plural(n, "fix", "fixes")}` : "Accepted"), button("Dismiss", () => { setResult(app, v.call.id, undefined); void app.render() }, "quiet")),
-    n > 0 && h("details", null, h("summary", null, "What was changed or thrown out"), reportLists(report)),
+    n > 0 && h("details", null, h("summary", null, "What was changed or thrown out"), reportLists(v, report)),
     repairOffer(app, v, result.stage, result.repair),
     h("p", { class: "hint" }, "Delete this chat in Gemini if you don't want it in your Gemini history."))
 }
@@ -142,7 +143,7 @@ export function repairOffer(app: App, v: CallView, stage: ExchangeStage, message
   return h("div", { class: "stack" }, h("p", null, "Gemini can try again on what was thrown out. This is optional: everything else is already saved."), sameChat(app, p, "Copy repair message", message, "repair_copied"), pasteBox(app, v, p, "Paste the repaired part here"))
 }
 
-export function reportLists(report: Pick<ValidationReport, "fixes" | "rejections">): HTMLElement {
-  const list = (title: string, lines: readonly ReportLine[]) => (lines.length ? [h("h4", null, title), h("ul", { class: "lines" }, lines.map((l) => h("li", null, l.detail)))] : null)
+export function reportLists(v: CallView, report: Pick<ValidationReport, "fixes" | "rejections">): HTMLElement {
+  const list = (title: string, lines: readonly ReportLine[]) => (lines.length ? [h("h4", null, title), h("ul", { class: "lines" }, lines.map((l) => h("li", null, atTimes(l.detail, v.transcript?.turns ?? []))))] : null)
   return h("div", null, list("Thrown out", report.rejections), list("Put right", report.fixes), !report.fixes.length && !report.rejections.length && h("p", { class: "quiet" }, "Nothing had to be changed."))
 }

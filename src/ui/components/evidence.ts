@@ -8,6 +8,13 @@ import { h, spoken } from "../dom"
 export const SPEAKER: Record<Turn["speaker"], string> = { counsellor: "You", learner: "Learner", other: "Other", unknown: "Unclear" }
 export const speakerName = (t: Pick<Turn, "speaker" | "otherLabel">) => (t.speaker === "other" && t.otherLabel ? t.otherLabel.charAt(0).toUpperCase() + t.otherLabel.slice(1) : SPEAKER[t.speaker])
 
+/** Relay's notes name lines by their own codes ("t021"). On screen that's the time I'd find them at. */
+export const atTimes = (text: string, turns: readonly Turn[]) => text.replace(/\bt\d{3,}\b/g, (id) => {
+  const at = turns.findIndex((t) => t.id === id)
+  const start = turns[at]?.startMs ?? null
+  return at < 0 ? id : start === null ? `line ${at + 1}` : showClock(start)
+})
+
 /** Scrolls the transcript to a line and marks it. */
 export function jumpTo(turnId: string) {
   const line = document.getElementById(`turn-${turnId}`)

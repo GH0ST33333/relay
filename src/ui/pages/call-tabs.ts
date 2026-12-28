@@ -4,6 +4,7 @@ import { effective, isUndecided } from "../../domain/score"
 import { showClock, showDateTime, showDue } from "../../domain/time"
 import type { CorrectionReason, Criterion, CriterionRating, Evidence, IntegrityFlag, Lesson, MyRating, QuestionObservation, Rubric, StrategistPlan, ThirdShare } from "../../domain/types"
 import { REASON_TEXT, type QueueItem } from "../../domain/validate/queue"
+import { outreachBlocked } from "../../domain/validate/strategy"
 import { purposeOf } from "../../domain/review"
 import { editTurn, matchesRecording, recordCheck, storedAudio, type CallView } from "../../services/calls"
 import { approveLesson, discardLesson } from "../../services/memory"
@@ -11,7 +12,7 @@ import { decideFlag, judgeMoment, overrideRating } from "../../services/review"
 import { activeRubric } from "../../services/rubrics"
 import type { App } from "../app"
 import { button, chip, empty, field, humanise, scoreText, select } from "../components/common"
-import { jumpTo, MARKS_LEGEND, quote, quotes, speakerName } from "../components/evidence"
+import { atTimes, jumpTo, MARKS_LEGEND, quote, quotes, speakerName } from "../components/evidence"
 import { exchangePanel, lastResult, repairOffer, reportLists } from "../components/exchange"
 import { ClipPlayer } from "../components/player"
 import { h } from "../dom"
@@ -116,7 +117,7 @@ function ratingRow(app: App, v: CallView, rubric: Rubric, c: Criterion): HTMLEle
   return h("li", null, h("details", { open: open.has(c.id) || changing, on: { toggle: (event) => { const next = new Set(open); if ((event.target as HTMLDetailsElement).open) next.add(c.id); else next.delete(c.id); app.view.set(key, next); open.clear(); next.forEach((x) => open.add(x)) } } },
     h("summary", null, h("span", { class: "ratings__name" }, c.name), pips(e.status === "rated" ? e.rating : null), h("span", { class: "ratings__value" }, shown, r.myOverride && h("span", { class: "quiet" }, " (yours)"))),
     h("div", { class: "ratings__body stack" },
-      h("p", null, r.reason),
+      h("p", null, atTimes(r.reason, v.transcript?.turns ?? [])),
       r.myOverride && h("p", { class: "quiet" }, `Your rating. Gemini said ${r.status === "rated" ? `${r.rating} of 4` : r.status}.${r.myOverride.note ? ` You wrote: ${r.myOverride.note}` : ""}`),
       e.capped && h("p", { class: "quiet" }, "Counted as 2: the reply doesn't show that it landed."),
       quotes(v, r.evidence, c.axis === "B" && r.responseEvidence.length ? "What you said" : undefined), quotes(v, r.responseEvidence, "What came back"),
@@ -200,19 +201,21 @@ export async function strategistTab(app: App, v: CallView): Promise<HTMLElement>
   const ask = (label: string) => app.writable && button(label, () => { app.view.set(`stage:${v.call.id}`, "strategy"); void app.render() }, v.plan ? "plain" : "main")
   if (!v.plan) return h("div", { class: "stack" }, h("p", null, "A separate read of this learner and a plan for the next call. It costs one more Gemini reply, in a fresh chat, and sends text only."), h("p", { class: "quiet" }, "The review is complete without it."), h("div", { class: "actions" }, ask("Add strategy")))
   if (v.plan.stale) return h("div", { class: "stack" }, h("p", { class: "note note--warn" }, h("strong", null, "Withdrawn. "), "You corrected a line this plan relied on, so its advice may be wrong. Undoing the correction brings it back."), h("div", { class: "actions" }, ask("Ask for a new strategy")))
-  return h("div", { class: "stack" }, planView(v, v.plan), h("div", { class: "actions" }, ask("Ask again")))
+  return h("div", { class: "stack" }, planView(app, v, v.plan), h("div", { class: "actions" }, ask("Ask again")))
 }
 
-function planView(v: CallView, p: StrategistPlan): HTMLElement {
-  const n = p.nextCall
+function planView(app: App, v: CallView, p: StrategistPlan): HTMLElement {
+  // The learner's state today decides, not the one on the day the plan was made (§8.1, F15).
+  const blocked = v.learner !== null && outreachBlocked(v.learner.contactState, app.ctx.nowMs())
+  const n = blocked ? { opener: null, firstQuestion: null, objectionPlan: null, anchor: null, close: null, avoid: [] } : p.nextCall
   const line = (label: string, text: string | null) => (text ? h("div", { class: "fact" }, h("h3", null, label), h("p", { class: "say", lang: "hi-Latn" }, `“${text}”`)) : null)
   const quiet = [n.opener, n.firstQuestion, n.objectionPlan, n.anchor, n.close].every((x) => x === null)
   return h("div", { class: "stack" },
-    !p.honestLever && h("p", { class: "note note--warn" }, h("strong", null, "No honest lever. "), "Nothing true would move this learner now."),
-    h("p", null, chip(humanise(p.recommendation), p.recommendation === "push_forward" ? "good" : "plain")),
+    !quiet && !p.honestLever && h("p", { class: "note note--warn" }, h("strong", null, "No honest lever. "), "Nothing true would move this learner now."),
+    !quiet && h("p", null, chip(humanise(p.recommendation), p.recommendation === "push_forward" ? "good" : "plain")),
     quiet ? h("p", { class: "note" }, "There are no lines to say: this learner's contact state blocks outreach. What follows is for you only.") : h("section", { class: "block" }, h("h2", null, "Next call"), line("Open with", n.opener), line("Ask first", n.firstQuestion), line("When they push back", n.objectionPlan), line("Before any price", n.anchor), line("To close", n.close), n.avoid.length > 0 && h("div", { class: "fact" }, h("h3", null, "Avoid"), h("ul", null, n.avoid.map((a) => h("li", null, a))))),
     h("section", { class: "block" }, h("h2", null, "The read"), h("p", null, h("strong", null, "Really deciding: "), p.read.realDecision), p.read.whoDecides && h("p", null, h("strong", null, "Who decides: "), p.read.whoDecides), p.read.likelyNextObjection && h("p", null, h("strong", null, "Likely next objection: "), p.read.likelyNextObjection),
-      p.read.hypotheses.map((x) => h("div", { class: "card" }, h("p", { class: "card__meta" }, h("strong", null, humanise(x.kind)), chip(`${Math.round(x.confidence * 100)}% sure`)), h("p", null, x.statement), quotes(v, x.evidence, "For"), quotes(v, x.contrary, "Against"), x.alternative && h("p", { class: "quiet" }, `Another reading: ${x.alternative}`), x.tellApart && h("p", { class: "say" }, h("span", { class: "label" }, "To find out, ask"), h("span", { lang: "hi-Latn" }, `“${x.tellApart}”`))))),
+      p.read.hypotheses.map((x) => h("div", { class: "card" }, h("p", { class: "card__meta" }, h("strong", null, humanise(x.kind)), chip(`${Math.round(x.confidence * 100)}% sure`)), h("p", null, x.statement), quotes(v, x.evidence, "For"), quotes(v, x.contrary, "Against"), x.alternative && h("p", { class: "quiet" }, `Another reading: ${x.alternative}`), !quiet && x.tellApart && h("p", { class: "say" }, h("span", { class: "label" }, "To find out, ask"), h("span", { lang: "hi-Latn" }, `“${x.tellApart}”`))))),
     h("section", { class: "block" }, h("h2", null, "What moves them"), h("p", null, h("strong", null, "They care most about: "), p.leverage.caresMost), h("p", null, h("strong", null, "What makes yes easy: "), p.leverage.whatMakesYesEasy), quotes(v, p.leverage.costOfWaitingInTheirWords, "What waiting costs, in their words")),
     h("section", { class: "block" }, h("h2", null, "Where it stalled"), h("p", null, p.stall.noMiss ? "No counselling miss found." : p.stall.owed.length ? `You owe: ${p.stall.owed.join(", ")}.` : "Nothing owed."), p.stall.firstUnanswered && h("div", null, h("p", { class: "label" }, "First unanswered question"), quote(v, p.stall.firstUnanswered)), h("p", { class: "quiet" }, `It may not be about you: ${p.stall.alternativeExplanation}`),
       p.frameMoments.map((f) => h("p", null, h("button", { type: "button", class: "link time", on: { click: () => jumpTo(f.turnId) } }, showClock(v.transcript?.turns.find((t) => t.id === f.turnId)?.startMs ?? null)), ` ${f.held ? "Held the call." : "Lost the call."} ${f.summary}`))),
@@ -310,7 +313,7 @@ export function rawTab(app: App, v: CallView): HTMLElement {
   const counts = new Map<string, number>()
   for (const c of r.detectorCandidates) counts.set(c.detector, (counts.get(c.detector) ?? 0) + 1)
   return h("div", { class: "stack" },
-    h("section", { class: "block" }, h("h2", null, "What Relay changed or threw out"), reportLists(r.validation),
+    h("section", { class: "block" }, h("h2", null, "What Relay changed or threw out"), reportLists(v, r.validation),
       // Right after an answer the same offer is at the top of the page.
       !lastResult(app, v.call.id) && repairOffer(app, v, v.packet?.stage ?? "review", v.packet?.stage === "strategy" ? v.plan?.validation.repairMessage ?? null : r.validation.repairMessage)),
     r.limitations.length > 0 && h("section", { class: "block" }, h("h2", null, "Limits of this review"), h("ul", { class: "lines" }, r.limitations.map((l) => h("li", null, l)))),

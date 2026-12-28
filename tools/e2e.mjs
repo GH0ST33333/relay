@@ -10,8 +10,10 @@ import { fileURLToPath } from "node:url"
 const root = join(dirname(fileURLToPath(import.meta.url)), "..")
 const { vaultOrigin } = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).config
 const filter = process.argv.slice(2).filter((a) => !a.startsWith("-"))
+/** tools/load.mjs borrows this server for its own script. */
+const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7)
 const files = readdirSync(join(root, "tests/e2e")).filter((n) => n.endsWith(".test.mjs") && (!filter.length || filter.some((f) => n.includes(f))))
-if (!files.length) {
+if (!only && !files.length) {
   console.error("No matching test files.")
   process.exit(1)
 }
@@ -49,6 +51,6 @@ if (already === "none") {
   }
 }
 
-const run = spawnSync(process.execPath, ["--test", "--test-timeout=60000", "--test-reporter=spec", ...files.map((n) => join("tests/e2e", n))], { cwd: root, stdio: "inherit" })
+const run = spawnSync(process.execPath, only ? [only] : ["--test", "--test-timeout=60000", "--test-reporter=spec", ...files.map((n) => join("tests/e2e", n))], { cwd: root, stdio: "inherit" })
 server?.kill()
 process.exit(run.status ?? 1)

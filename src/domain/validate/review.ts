@@ -11,6 +11,7 @@ import { isInstructionLike, isQuestion, possiblyUnanswered, runDetectors } from 
 import { isPoliteness } from "../detect/lexicon"
 import { firstHit, has, pattern } from "../detect/match"
 import { mainTopic, mentionsTopic, type Topic, TOPIC_LABEL } from "../detect/topics"
+import { instalmentAmounts, statesTotal } from "../detect/money"
 import { resolveDue, TIME_WORDS } from "../detect/when"
 import { derivedId } from "../ids"
 import { checkClaims, factsSaid, type SaidFacts } from "./claims"
@@ -183,8 +184,12 @@ function checkRatings(source: ReviewSource, rel: Relations, report: Reporter, ct
   })
 }
 
-/** §9.4: these two must never punish a prompt, open answer to a direct question. An untrue or hidden price (0) still counts. */
+/**
+ * §9.4: these two must never punish a prompt, open answer to a direct question. An untrue or hidden price (0) still counts,
+ * and so does a monthly amount with no total: after "EMI 4,400 per month" they still don't know what it costs.
+ */
 function answeredDirectly(id: string, rating: number, moves: readonly Evidence[], rel: Relations): string | null {
+  if (id === "B.true_anchor" && moves.some((m) => { const said = rel.turn(m.turnId)?.text ?? ""; return instalmentAmounts(said).length > 0 && !statesTotal(said) })) return null
   const lenient = id === "B.need_before_pitch" ? 1 : id === "B.true_anchor" ? 1 : null
   if (lenient === null || rating > lenient || (id === "B.true_anchor" && rating === 0) || !moves.length) return null
   const before = rel.turns.slice(0, rel.first(moves)).filter((t) => t.speaker === "learner" || t.speaker === "other").at(-1)
@@ -314,11 +319,11 @@ function checkSnapshot(source: ReviewSource, rel: Relations, report: Reporter): 
       if (!turn || seen.has(tag.turnId)) return false
       seen.add(tag.turnId)
       if (turn.speaker !== "learner") {
-        report.fix(path, "not_learner", `${tag.turnId} was tagged as ${what}, but the learner didn't say it. Tag removed.`)
+        report.fix(path, "not_learner", `The line at ${tag.turnId} was tagged as ${what}, but the learner didn't say it. Tag removed.`)
         return false
       }
       if (isPoliteness(turn.text)) {
-        report.fix(path, "politeness", `${tag.turnId} (${inQuotes(turn.text)}) is politeness, not ${what}. Tag removed.`)
+        report.fix(path, "politeness", `The line at ${tag.turnId} (${inQuotes(turn.text)}) is politeness, not ${what}. Tag removed.`)
         return false
       }
       return true
@@ -327,7 +332,7 @@ function checkSnapshot(source: ReviewSource, rel: Relations, report: Reporter): 
   /** docs/research.md: credit full strength only when an action and a time are both stated. */
   const timed = (tags: LearnerSnapshot["changeTalk"]) => tags.map((tag) => {
     if (tag.strength < 3 || (tag.kind !== "commitment" && tag.kind !== "activation") || has(TIME_WORDS, rel.turn(tag.turnId)?.text ?? "")) return tag
-    report.fix("learner.changeTalk", "no_time_stated", `${tag.turnId} was tagged as a strong commitment, but no time was stated. Counted as 2 of 3.`)
+    report.fix("learner.changeTalk", "no_time_stated", `The line at ${tag.turnId} was tagged as a strong commitment, but no time was stated. Counted as 2 of 3.`)
     return { ...tag, strength: 2 as const }
   })
   return {

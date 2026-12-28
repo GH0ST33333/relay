@@ -103,6 +103,21 @@ test("a learner who asked not to be called gets no lines at all", async (t) => {
   assert.match(await page.getByRole("region", { name: "Before you call" }).innerText(), /Don't contact/)
 })
 
+test("asking not to be called hides the lines of a plan made before", async (t) => {
+  const page = await demo(t)
+  await openCall(page, "R-001")
+  await tab(page, "Strategist")
+  assert.match(await page.locator("#tab-panel").innerText(), /pehle wahi clear karte hain/)
+  await page.locator("h1").getByRole("link").click()
+  await page.getByText("Details, privacy and contact").click()
+  await page.getByLabel("Contact").selectOption("opt_out")
+  await page.getByRole("heading", { name: "Don't contact" }).waitFor()
+  await openCall(page, "R-001")
+  const plan = await page.locator("#tab-panel").innerText()
+  assert.match(plan, /contact state blocks outreach/)
+  assert.doesNotMatch(plan, /pehle wahi clear karte hain|To find out, ask|Nurture/)
+})
+
 test("F7: the whole exchange can be tried without a recording", async (t) => {
   const page = await demo(t)
   await openCall(page, "R-008")

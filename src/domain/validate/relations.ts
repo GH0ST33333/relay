@@ -39,12 +39,12 @@ export class Relations {
       const found = locateQuote(quote, item.turnId, this.turns)
       if (found.kind === "none") {
         const claimed = this.turn(item.turnId)
-        this.report.reject(here, "quote_not_found", claimed ? `Quotes ${inQuotes(quote)} as ${item.turnId}, but ${item.turnId} says ${inQuotes(claimed.text)}.` : `Cites ${item.turnId}, which isn't in this transcript.`)
+        this.report.reject(here, "quote_not_found", claimed ? `${inQuotes(quote)} was quoted from ${item.turnId}, but ${item.turnId} says ${inQuotes(claimed.text)}.` : `Cites ${item.turnId}, which isn't in this transcript.`)
         return []
       }
-      if (found.kind === "moved") this.report.fix(here, "quote_moved", `${inQuotes(quote)} was cited as ${found.from}; it is in ${found.turn.id}.`)
+      if (found.kind === "moved") this.report.fix(here, "quote_moved", `${inQuotes(quote)} was quoted from ${found.from}, but it was said at ${found.turn.id}. Moved.`)
       if (!ALLOWED[whose].includes(found.turn.speaker)) {
-        this.report.reject(here, "wrong_speaker", `Uses ${found.turn.id} as ${WANTED[whose]}, but it was said by ${WHO[found.turn.speaker]}.`)
+        this.report.reject(here, "wrong_speaker", `The line at ${found.turn.id} was used as ${WANTED[whose]}, but it was said by ${WHO[found.turn.speaker]}.`)
         return []
       }
       const key = `${found.turn.id}|${quote}`
@@ -62,7 +62,7 @@ export class Relations {
   after(list: readonly Evidence[], afterIndex: number, path: string, what: string): Evidence[] {
     return list.filter((e) => {
       if (this.at(e.turnId) > afterIndex) return true
-      this.report.reject(path, "wrong_order", `Gives ${e.turnId} as ${what}, but it comes before that.`)
+      this.report.reject(path, "wrong_order", `The line at ${e.turnId} was given as ${what}, but it comes before that.`)
       return false
     })
   }
@@ -76,7 +76,7 @@ export class Relations {
     return list.filter((e) => {
       const line = this.turn(e.turnId)?.text ?? ""
       if (topic === null || !dismissedTopics(line).includes(topic)) return true
-      this.report.reject(path, "says_the_opposite", `Uses ${e.turnId} to support ${inQuotes(statement)}, but the whole line says the opposite: ${inQuotes(line)}.`)
+      this.report.reject(path, "says_the_opposite", `The line at ${e.turnId} was used to support ${inQuotes(statement)}, but the whole line says the opposite: ${inQuotes(line)}.`)
       return false
     })
   }
