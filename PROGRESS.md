@@ -10,7 +10,7 @@ Work is on the local branch `claude/keen-hypatia-zin0si`. `main` and the live Gi
 | Start Relay at its own address | `python3 tools/serve.py --open` |
 | All checks: types, lint, unit tests, build up to date | `npm run check` |
 | Browser tests (needs Playwright on the machine) | `npm run e2e` |
-| Speed and memory with 500 calls (about two minutes) | `npm run load` |
+| Speed and memory with 500 calls (about three minutes) | `npm run load` |
 | Commit check over every tracked file | `sh tools/precommit-check.sh --all` |
 | Rebuild `dist/` after changing `src/`, `rubric/` or `samples/` | `npm run build` |
 
@@ -32,6 +32,24 @@ After a fresh clone, run `npm ci`, then `git config core.hooksPath tools/hooks` 
 | 10 Fixtures, demo, fresh call | `samples/`, `tests/e2e/fresh-call.json`, `tests/e2e/` |
 
 Exact messages for a sample call: `docs/messages/`. Choices I made: `docs/decisions.md`.
+
+## Checks run on this version
+
+| Check | Result |
+|---|---|
+| Types, lint, `dist/` up to date | Clean |
+| Unit tests, including fixtures F1 to F15 | 316 passed, 0 failed |
+| Browser tests, against a copy unpacked from a zip | 52 passed, 0 failed |
+| Commit check, every tracked file | 6 of 6 patterns clean |
+| First load | 133 KB gzipped (budget 300 KB) |
+| 500 calls: open the list | 183 ms (budget 200 ms) |
+| 500 calls: open a call of 130 lines | 63 ms (budget 300 ms) |
+| 500 calls: memory while unlocked | 3.8 MB (budget 80 MB) |
+| Relay's own work while idle | 0 ms in 20 seconds |
+
+Speeds are from a cloud Linux machine, not the MacBook.
+
+**Still simulated:** Gemini's answers (written by hand), the recordings (plain tones made while testing), and every learner.
 
 ## Known limits
 

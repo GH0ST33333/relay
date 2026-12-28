@@ -1,4 +1,4 @@
-// Checks the speed and memory budgets (§2.2) with 500 fictional calls. Takes about two minutes, most of it making them.
+// Checks the speed and memory budgets (§2.2) with 500 fictional calls. Takes about three minutes, most of it making them.
 // Usage: npm run load              uses the vault made last time, if the code hasn't changed since
 //        npm run load -- --fresh   makes it again
 import { build } from "esbuild"
