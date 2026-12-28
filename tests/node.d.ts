@@ -28,4 +28,4 @@ declare module "node:fs" {
   export function mkdirSync(path: string, options: { recursive: boolean }): void
 }
 declare module "fake-indexeddb/auto" {}
-declare const process: { cwd(): string; env: Record<string, string | undefined> }
+declare const process: { cwd(): string; argv: string[]; env: Record<string, string | undefined> }

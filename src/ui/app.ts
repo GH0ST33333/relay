@@ -206,7 +206,7 @@ export class App {
       case "learner": return learnerPage(this, route.id)
       case "import": return importPage(this)
       case "settings": return settingsPage(this)
-      default: return callsPage(this)
+      default: return callsPage(this, this.shown === location.hash)
     }
   }
 

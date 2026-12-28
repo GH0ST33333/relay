@@ -5,6 +5,7 @@ import { listCalls } from "../../services/calls"
 import { listLearners } from "../../services/learners"
 import type { App } from "../app"
 import { chip, humanise, integrityChip, plural, scoreText } from "../components/common"
+import { longTable } from "../components/longtable"
 import { h, spoken } from "../dom"
 
 type Next = { label: string; urgent: boolean }
@@ -23,15 +24,17 @@ export function nextStep(call: Call): Next | null {
   }
 }
 
-export async function callsPage(app: App): Promise<HTMLElement> {
+/** `inPlace`: the page is already on screen and is only being redrawn. */
+export async function callsPage(app: App, inPlace: boolean): Promise<HTMLElement> {
   const [calls, learners] = await Promise.all([listCalls(app.ctx), listLearners(app.ctx)])
   const who = new Map(learners.map((l) => [l.id, l]))
-  const rows = h("tbody", null)
+  const entries = calls.map((c) => ({ row: row(c, who.get(c.learnerId ?? "")), words: haystack(c, who.get(c.learnerId ?? "")) }))
+  const table = longTable(entries.map((e) => e.row), inPlace)
   const count = h("p", { class: "quiet", role: "status" })
   const draw = (query: string) => {
     const q = query.trim().toLowerCase()
-    const shown = calls.filter((c) => !q || haystack(c, who.get(c.learnerId ?? "")).includes(q))
-    rows.replaceChildren(...shown.map((c) => row(c, who.get(c.learnerId ?? ""))))
+    const shown = entries.filter((e) => e.words.includes(q))
+    table.show(shown.map((e) => e.row))
     count.textContent = q ? `${plural(shown.length, "call")} match "${query.trim()}"` : plural(calls.length, "call")
   }
   const search = h("input", { type: "search", id: "search", placeholder: "Search calls", "aria-label": "Search calls", value: String(app.view.get("search") ?? ""), on: { input: () => { app.view.set("search", search.value); draw(search.value) } } })
@@ -42,7 +45,7 @@ export async function callsPage(app: App): Promise<HTMLElement> {
     calls.length
       ? [count, h("div", { class: "table-wrap" }, h("table", { class: "calls" },
         h("thead", null, h("tr", null, ["When", "Learner", "Length", "Kind", "Main concern"].map((t) => h("th", { scope: "col" }, t)), ["Counselling", "Influence", "Call"].map((t) => h("th", { scope: "col", class: "num" }, t)), h("th", { scope: "col" }, "Integrity"), h("th", { scope: "col" }, "Next"))),
-        rows))]
+        ...table.parts))]
       : h("div", { class: "empty" }, h("p", null, "No calls yet."), app.demo ? null : h("p", null, h("a", { class: "button button--main", href: "#/import" }, "Import a call"))),
   )
 }
@@ -50,7 +53,7 @@ export async function callsPage(app: App): Promise<HTMLElement> {
 const haystack = (c: Call, l: Learner | undefined) =>
   [l?.alias, l?.displayName, c.summary?.mainConcern, humanise(c.purposeOverride ?? c.purpose ?? ""), showDateTime(c.startedAt), c.tags.join(" "), c.source.fileName].filter(Boolean).join(" ").toLowerCase()
 
-function row(c: Call, l: Learner | undefined): HTMLElement {
+function row(c: Call, l: Learner | undefined): HTMLTableRowElement {
   const next = nextStep(c)
   const s = c.summary
   const sample = c.source.fileName?.startsWith("SAMPLE") ? c.source.fileName.replace(/^SAMPLE \w+ /, "") : null

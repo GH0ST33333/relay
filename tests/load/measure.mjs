@@ -37,12 +37,39 @@ async function typical(act, seen, away, awaySeen) {
 }
 
 check("Unlock, with the deliberate key stretching", Math.round(await once(".lock button[type=submit]", "#search")), "ms", null)
-const rows = await page.getByRole("row").count() - 1
+const calls = Number.parseInt(await page.locator("p[role=status]").innerText(), 10)
 await once("#/learners", "#search-learners")
-check(`List of ${rows} calls`, await typical("#/calls", "#search", "#/learners", "#search-learners"), "ms", 200)
-await once("#/calls", "#search")
-const long = await page.locator("tr", { hasText: "Will run out of time" }).first().locator("a").getAttribute("href")
+check(`List of ${calls} calls, first screenful`, await typical("#/calls", "#search", "#/learners", "#search-learners"), "ms", 200)
+
+/** The rest of the list arrives after the first screenful. How long until it's all there, and the longest I'd wait for a frame meanwhile. */
+const arriving = () => page.evaluate(async (calls) => {
+  const frame = () => new Promise((r) => requestAnimationFrame(r))
+  const start = performance.now()
+  location.hash = "#/calls"
+  while (!document.querySelector("#search")) await frame()
+  let [last, longest] = [performance.now(), 0]
+  while (document.querySelectorAll("tbody:not(.sizer) tr").length < calls) {
+    await frame()
+    const now = performance.now()
+    longest = Math.max(longest, now - last)
+    last = now
+  }
+  await frame()
+  return [last - start, Math.max(longest, performance.now() - last)]
+}, calls)
+const tries = []
+for (let i = 0; i < 5; i++) {
+  tries.push(await arriving())
+  await once("#/learners", "#search-learners")
+}
+const middle = (k) => Math.round(tries.map((x) => x[k]).sort((a, b) => a - b)[2])
+check(`All ${calls} rows in place`, middle(0), "ms", null)
+check("Longest pause while they arrive", middle(1), "ms", 100)
+await arriving()
+const long = await page.locator("tbody:not(.sizer) tr", { hasText: "Will run out of time" }).first().locator("a").getAttribute("href")
 check("Open a call of 130 lines", await typical(long, ".call__head", "#/calls", "#search"), "ms", 300)
+// Idle starts when the whole list is there.
+await page.waitForFunction((n) => document.querySelectorAll("tbody:not(.sizer) tr").length === n, calls)
 await cdp.send("HeapProfiler.collectGarbage")
 const before = await metrics()
 check("Memory while unlocked and idle", Number((before.JSHeapUsedSize / 1_048_576).toFixed(1)), "MB", 80)
