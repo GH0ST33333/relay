@@ -68,6 +68,8 @@ export class App {
   private async onVaultState() {
     const open = this.vault.state.status === "open"
     if (!open && this.wasOpen) this.forget()
+    // With no vault there is no page to come back to.
+    if (this.vault.state.status === "absent") history.replaceState(null, "", "#/calls")
     if (open && !this.wasOpen) {
       this.wasOpen = true
       if (this.writable) await this.afterUnlock()
