@@ -99,7 +99,6 @@ export async function scoresTab(app: App, v: CallView): Promise<HTMLElement> {
   const group = (axis: "A" | "B", title: string) => h("section", { class: "block" }, h("h3", null, title), h("ul", { class: "ratings" }, rubric.criteria.filter((c) => c.axis === axis).map((c) => ratingRow(app, v, rubric, c))))
   return h("div", { class: "stack" },
     s.notes.length > 0 && h("div", { class: "note" }, s.notes.map((n) => h("p", null, n))),
-    lessonPrompt(app, v),
     h("div", { class: "mini" }, ([["Read", s.read.score], ["Steer", s.steer.score], ["Commit", s.commit.score], ...(Object.entries(SKILL) as [keyof typeof SKILL, string][]).map(([k, label]): [string, number | null] => [label, s.skills[k]])] as [string, number | null][]).map(([label, score]) => h("div", { class: "figure" }, h("span", { class: "figure__label" }, label), scoreText(score, label)))),
     s.penalties.length > 0 && h("section", { class: "block" }, h("h3", null, "Taken off Influence"), h("ul", { class: "ledger" }, s.penalties.map((p) => h("li", null, h("span", { class: "num" }, p.points ? `−${p.points}` : "0"), h("span", null, p.label, p.why && h("span", { class: "quiet" }, `. ${p.why}`)), p.turnIds[0] && h("button", { type: "button", class: "link time", on: { click: () => jumpTo(p.turnIds[0] ?? "") } }, showClock(v.transcript?.turns.find((t) => t.id === p.turnIds[0])?.startMs ?? null)))))),
     group("A", "Counselling"), group("B", "Influence"),
@@ -123,7 +122,8 @@ function ratingRow(app: App, v: CallView, rubric: Rubric, c: Criterion): HTMLEle
       quotes(v, r.evidence, c.axis === "B" && r.responseEvidence.length ? "What you said" : undefined), quotes(v, r.responseEvidence, "What came back"),
       r.betterLine && h("p", { class: "say" }, h("span", { class: "label" }, "Better line"), h("span", { lang: "hi-Latn" }, `“${r.betterLine}”`)),
       h("details", { class: "anchors" }, h("summary", null, "What each rating means"), h("p", null, c.definition), h("ol", { start: 0 }, (["0", "1", "2", "3", "4"] as const).map((k) => h("li", null, c.anchors[k]))), h("p", { class: "hint" }, `Evidence for this criterion: ${c.evidenceGrade}`)),
-      app.writable && e.status !== "na" || r.myOverride ? changing ? ratingForm(app, v, c, r) : h("div", { class: "actions" }, button("Change rating", () => { app.view.set(`rating:${v.call.id}`, c.id); void app.render() }), r.myOverride && button("Use Gemini's rating", () => void app.act(() => overrideRating(app.ctx, v.call.id, c.id, null, "other"), "Back to Gemini's rating."), "quiet")) : null)))
+      app.writable && e.status !== "na" || r.myOverride ? changing ? ratingForm(app, v, c, r) : h("div", { class: "actions" }, button("Change rating", () => { app.view.set(`rating:${v.call.id}`, c.id); void app.render() }), r.myOverride && button("Use Gemini's rating", () => void app.act(() => overrideRating(app.ctx, v.call.id, c.id, null, "other"), "Back to Gemini's rating."), "quiet")) : null,
+      lessonPrompt(app, v, c.id))))
 }
 
 /** Nothing at all for "unknown", so it can't be mistaken for a 0. */
@@ -140,7 +140,7 @@ function ratingForm(app: App, v: CallView, c: Criterion, r: CriterionRating): HT
     const result = await overrideRating(app.ctx, v.call.id, c.id, mine, reason)
     if (result.ok) {
       close()
-      offerLesson(app, v, result.value.lesson)
+      offerLesson(app, v, c.id, result.value.lesson)
     }
     return result
   }, "Saved. Scores use your rating.")
@@ -151,12 +151,14 @@ function ratingForm(app: App, v: CallView, c: Criterion, r: CriterionRating): HT
     h("div", { class: "actions" }, button("Save", () => void save(), "main"), button("Cancel", () => { close(); void app.render() }, "quiet")))
 }
 
-const offerLesson = (app: App, v: CallView, lesson: Lesson | null) => { if (lesson) app.view.set(`lesson:${v.call.id}`, lesson) }
+/** `at` is what I just changed, so the question appears right there and not somewhere I'd have to scroll to. */
+const offerLesson = (app: App, v: CallView, at: string, lesson: Lesson | null) => { if (lesson) app.view.set(`lesson:${v.call.id}`, { at, lesson }) }
 
 /** §11.2: a drafted lesson, for one-click approval or editing. Until then it goes nowhere. */
-export function lessonPrompt(app: App, v: CallView): HTMLElement | null {
-  const lesson = app.view.get(`lesson:${v.call.id}`) as Lesson | undefined
-  if (!lesson) return null
+function lessonPrompt(app: App, v: CallView, at: string): HTMLElement | null {
+  const offer = app.view.get(`lesson:${v.call.id}`) as { at: string; lesson: Lesson } | undefined
+  if (offer?.at !== at) return null
+  const { lesson } = offer
   const text = draft(h("textarea", { id: "lesson-text", rows: 2, value: lesson.text, "aria-label": "Rule for future reviews" }))
   const close = () => app.view.delete(`lesson:${v.call.id}`)
   return h("div", { class: "note" }, h("p", null, h("strong", null, "Use this as a rule in future reviews?"), " Gemini will read it with every call it fits."), text,
@@ -173,7 +175,6 @@ export function learnerTab(app: App, v: CallView): HTMLElement {
   const { by, thirds } = r.metrics.changeTalk
   const share = (t: ThirdShare) => (t.share === null ? "Too little to say" : `${Math.round(t.share * 100)}%`)
   return h("div", { class: "stack" },
-    lessonPrompt(app, v),
     h("p", { class: "quiet" }, "Guesses from this call, each with their words behind it. Never a label or a diagnosis."),
     line("Goal", r.learnerGoal?.statement, r.learnerGoal?.evidence),
     line("Possible motive", s.primaryMotive?.statement, s.primaryMotive?.evidence, s.primaryMotive ? `(${s.primaryMotive.confidence} confidence)` : ""),
@@ -188,8 +189,8 @@ export function learnerTab(app: App, v: CallView): HTMLElement {
     r.moments.length > 0 && h("div", { class: "fact" }, h("h3", null, "Moments"), h("ul", { class: "cards" }, r.moments.map((m) => h("li", { class: "card" },
       h("p", { class: "card__meta" }, h("strong", null, humanise(m.technique)), chip(humanise(m.responseLabel)), m.landed !== null && chip(m.landed ? "Landed" : "Didn't land", m.landed ? "good" : "plain"), m.myVerdict && chip(m.myVerdict === "agree" ? "You agree" : "You disagree")),
       quotes(v, m.before, "Before"), quotes(v, m.move, "Your move"), quotes(v, m.response, "What came back"), m.alternativeReading && h("p", { class: "quiet" }, `Another reading: ${m.alternativeReading}`),
-      !app.writable ? null : app.view.get(`moment:${v.call.id}`) === m.id ? reasonForm(app, v, "moment", REASONS.moment, (reason, note) => judgeMoment(app.ctx, v.call.id, m.id, "disagree", reason, note), "Saved. Your view is kept beside Gemini's.")
-        : h("div", { class: "actions" }, m.myVerdict ? button("Undo", () => void app.act(() => judgeMoment(app.ctx, v.call.id, m.id, null)), "quiet") : [button("Agree", () => void app.act(() => judgeMoment(app.ctx, v.call.id, m.id, "agree")), "quiet"), button("Disagree", () => { app.view.set(`moment:${v.call.id}`, m.id); void app.render() }, "quiet")]))))),
+      !app.writable ? null : app.view.get(`moment:${v.call.id}`) === m.id ? reasonForm(app, v, "moment", m.id, REASONS.moment, (reason, note) => judgeMoment(app.ctx, v.call.id, m.id, "disagree", reason, note), "Saved. Your view is kept beside Gemini's.")
+        : h("div", { class: "actions" }, m.myVerdict ? button("Undo", () => void app.act(() => judgeMoment(app.ctx, v.call.id, m.id, null)), "quiet") : [button("Agree", () => void app.act(() => judgeMoment(app.ctx, v.call.id, m.id, "agree")), "quiet"), button("Disagree", () => { app.view.set(`moment:${v.call.id}`, m.id); void app.render() }, "quiet")]), lessonPrompt(app, v, m.id))))),
     r.decisiveMoments.length > 0 && h("div", { class: "fact" }, h("h3", null, "Where the call turned"), r.decisiveMoments.map((d) => h("div", null, h("p", null, d.direction === "up" ? "↑ Up. " : "↓ Down. ", d.summary), quotes(v, d.evidence)))))
 }
 
@@ -262,7 +263,7 @@ const SEVERITY = { hard: ["Hard flag", "bad"], penalty: ["Penalty", "warn"], rev
 export async function flagsTab(app: App, v: CallView): Promise<HTMLElement> {
   const list = v.review?.flags ?? []
   const rubric = await activeRubric(app.ctx)
-  return h("div", { class: "stack" }, lessonPrompt(app, v),
+  return h("div", { class: "stack" },
     list.length ? h("ul", { class: "cards" }, list.map((f) => flagCard(app, v, f, rubric))) : empty("No flags on this call."),
     h("p", { class: "hint" }, "A flag is a possible breach, not a verdict. Relay can't know whether a deadline or a fee was real. Only you can."))
 }
@@ -279,14 +280,15 @@ function flagCard(app: App, v: CallView, f: IntegrityFlag, rubric: Rubric): HTML
     h("p", null, f.explanation), quotes(v, f.evidence),
     h("p", { class: "quiet" }, f.origin === "both" ? "Found by Gemini and by Relay's own check." : f.origin === "detector" ? "Found by Relay's own check. Gemini didn't flag it." : "Flagged by Gemini.", " ", isUndecided(f) && effect),
     h("details", null, h("summary", null, "History"), h("ul", { class: "lines" }, f.history.map((x) => h("li", null, h("span", { class: "time" }, showDateTime(x.at)), ` ${x.reason}`)))),
-    !app.writable || f.state === "superseded" ? null : disagreeing ? reasonForm(app, v, "flag", REASONS.flag.filter((r) => r.code !== "flag_wrong_deadline_was_real" || f.code === "false_urgency"), (reason, note) => decideFlag(app.ctx, v.call.id, f.id, "disputed", reason, note), "Saved. The flag stays on record with your reason.")
+    !app.writable || f.state === "superseded" ? null : disagreeing ? reasonForm(app, v, "flag", f.id, REASONS.flag.filter((r) => r.code !== "flag_wrong_deadline_was_real" || f.code === "false_urgency"), (reason, note) => decideFlag(app.ctx, v.call.id, f.id, "disputed", reason, note), "Saved. The flag stays on record with your reason.")
       : isUndecided(f)
         ? h("div", { class: "actions" }, f.state === "needs_audio_check" && button("Listen first", () => { app.view.set(`tab:${v.call.id}`, "check"); void app.render() }), button("It was a breach", decide("confirmed", "Confirmed.")), button("Disagree", () => { app.view.set(`flag:${v.call.id}`, f.id); void app.render() }), button("Set aside", decide("dismissed", "Set aside."), "quiet"))
-        : h("div", { class: "actions" }, button("Reopen", decide("reopen", "Reopened."), "quiet")))
+        : h("div", { class: "actions" }, button("Reopen", decide("reopen", "Reopened."), "quiet")),
+    lessonPrompt(app, v, f.id))
 }
 
 /** §13.2: disagreeing always asks why, and the reason can become a rule. */
-function reasonForm(app: App, v: CallView, kind: "flag" | "moment", reasons: readonly { code: CorrectionReason; label: string }[], save: (reason: CorrectionReason, note: string) => ReturnType<typeof decideFlag>, done: string): HTMLElement {
+function reasonForm(app: App, v: CallView, kind: "flag" | "moment", id: string, reasons: readonly { code: CorrectionReason; label: string }[], save: (reason: CorrectionReason, note: string) => ReturnType<typeof decideFlag>, done: string): HTMLElement {
   let reason: CorrectionReason = reasons[0]?.code ?? "other"
   const note = draft(h("input", { type: "text", id: `${kind}-note`, maxlength: 200 }))
   const close = () => app.view.delete(`${kind}:${v.call.id}`)
@@ -295,7 +297,7 @@ function reasonForm(app: App, v: CallView, kind: "flag" | "moment", reasons: rea
       const result = await save(reason, note.value)
       if (result.ok) {
         close()
-        offerLesson(app, v, result.value.lesson)
+        offerLesson(app, v, id, result.value.lesson)
       }
       return result
     }, done), "main"), button("Cancel", () => { close(); void app.render() }, "quiet")))

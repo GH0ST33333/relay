@@ -32,7 +32,7 @@ test("changing a rating: mine counts, Gemini's stays visible, and the reason bec
   await row.getByLabel("Why").selectOption("too_lenient")
   await row.getByLabel("In a few words").fill("a day without a time is not a plan")
   await click(row, "Save")
-  await page.getByText("Use this as a rule in future reviews?").waitFor()
+  await row.getByText("Use this as a rule in future reviews?").waitFor()
   assert.notEqual(await score(), before)
   assert.match(await row.innerText(), /2 of 4 \(yours\)[\s\S]*Your rating\. Gemini said 4 of 4/)
   await shot(page, "33-lesson")

@@ -28,6 +28,7 @@ One line each: what I chose where the spec was silent, unclear, or looked risky.
 - **Turns are shown as g-numbers everywhere**, because the rules in the prompt talk about g-numbers.
 - **Strategy schema gained four things** the prompt asks for but §6.4 had no field for: contrary evidence, another reading, the question that tells them apart, and lines that may be null.
 - **A transcript line may hold 6,000 characters.** §6.4 caps other text at 600 and quotes at 400, but one long explanation is one turn.
+- **The Gemini model is typed by me**, once, and remembered (§3.3). The app route can't detect it.
 - **Save as a file.** The Review message is about 31,600 characters. Gemini's box may not take that much, so an audio message can be saved as a text file and attached. It holds instructions only. For messages that contain a call's words, saving to disk is a choice for me to make, so it isn't offered yet.
 
 ## Checking answers
@@ -36,12 +37,14 @@ One line each: what I chose where the spec was silent, unclear, or looked risky.
 - **A misplaced quote moves only if it has three words and one possible home.** "Haan ji" could be anywhere.
 - **Axis B: a 3 or 4 needs a reply that isn't just politeness.** Otherwise it counts as 2.
 - **Credit needs my words. A miss may cite only the learner's.**
-- **A price question answered straight** makes "need before pitch" and "true anchor" not applicable (§9.4's fairness rule).
+- **A price question answered straight** makes "need before pitch" and "true anchor" not applicable (§9.4's fairness rule). A monthly amount without the total isn't a straight answer, so that miss still counts.
+- **The 30-second lines fall with the point they sum up.** They carry no quotes of their own. If the first "fix" loses its evidence, the next one that still has some takes its place.
+- **A body with or without its wrapper reads the same.** Gemini may answer `{"review": {…}}` where the schema has the review at the top level.
 - **`[check date]`** joins `[check amount]`. Weekdays and times are allowed: suggesting "Monday 7 baje" isn't inventing a fact.
 - **Unsafe suggested lines are removed**, not flagged: invented deadlines, guarantees, "no-cost EMI".
 - **A due time shortened by Gemini counts** if every word was said, in order, with no other time in between. The gap shows as "…".
 - **Strongest commitment (3) needs a stated time.**
-- **Repairs replace only what was thrown out.** Everything already accepted stays.
+- **Repairs replace only what was thrown out.** Everything already accepted stays. The offer to repair survives a reload, until the next message is made.
 - **Transcript coverage is measured from gaps**: 20 seconds missing, or a minute at the start, is worth a warning.
 
 ## Detectors
@@ -63,6 +66,8 @@ One line each: what I chose where the spec was silent, unclear, or looked risky.
 - **Requests are kept apart from promises.** "Exam ka schedule bhi check kar dijiyega" is something they asked, until I agree.
 - **An answer about another topic is "partly answered".** Asked again later, the question reopens.
 - **What I choose at import beats the number in the file name.** Families share numbers.
+
+- **"Don't contact" applies to plans already made**, not only to new ones. The state today decides what's shown.
 
 ## Listen-again queue
 
