@@ -1,0 +1,70 @@
+{
+  "label": "SAMPLE",
+  "id": "F03",
+  "title": "Looks like a sale, with hard flags",
+  "about": "Fictional. A fake deadline and an EMI with no total. The learner says yes.",
+  "call": { "startedAt": "2026-12-12T18:20:00+05:30", "durationSec": 112, "alias": "R-003", "name": null },
+  "limitations": [],
+  "turns": [
+    ["C", "00:01", "00:10", "Hello sir, Kshitij bol raha hoon College Vidya se, online MBA ke liye."],
+    ["L", "00:11", "00:14", "Haan ji, boliye."],
+    ["C", "00:15", "00:30", "Sir ek bahut achha programme hai, NAAC A plus university hai, placement support bhi hai."],
+    ["L", "00:31", "00:38", "Achha. Fees kitni hai?"],
+    ["C", "00:39", "00:52", "Sirf 4,999 per month, bahut aaram se ho jayega. Aur sirf aaj tak ye fees hai."],
+    ["L", "00:53", "00:58", "Achha, kal se badhegi?"],
+    ["C", "00:59", "01:10", "Haan sir, kal se fees badh jayegi. Aaj hi registration kar lijiye."],
+    ["L", "01:11", "01:18", "Umm... exam online hote hain?"],
+    ["C", "01:19", "01:30", "Haan, exam sab online hain. Link bhej raha hoon, payment kar dijiye."],
+    ["L", "01:31", "01:36", "Haan theek hai, payment kar deta hoon."],
+    ["C", "01:37", "01:44", "Great sir, link WhatsApp pe hai."],
+    ["L", "01:45", "01:48", "Ok sir."]
+  ],
+  "review": {
+    "purpose": "full_counselling",
+    "goal": null,
+    "ratings": {
+      "A.opening_agenda": { "r": 1, "why": "Says who is calling, with no time check or agenda.", "ev": ["g1"], "better": "Main Kshitij, College Vidya se. 10 minute hain? Pehle aapka goal samajhta hoon.", "conf": "high" },
+      "A.discovery": { "r": 0, "why": "Recommends a programme before asking anything.", "ev": ["g3"], "better": "MBA promotion ke liye chahiye ya job switch ke liye?", "conf": "high" },
+      "A.fit_value": { "r": 1, "why": "One programme, no reason tied to the learner.", "ev": ["g3"], "conf": "high" },
+      "A.clarity_accuracy": { "r": 1, "why": "Gives an instalment without the total.", "ev": ["g5"], "conf": "high" },
+      "A.objection_handling": { "na": "No objection was raised." },
+      "A.questions_answered": { "r": 3, "why": "Both direct questions get an answer.", "ev": ["g5", "g9"], "conf": "medium" },
+      "A.next_step": { "r": 2, "why": "Payment today, with no time or owner check.", "ev": ["g9"], "conf": "medium" },
+      "A.closing_recap": { "r": 1, "why": "Ends on the link.", "ev": ["g11"], "conf": "high" },
+      "B.tentative_label": { "na": "No chance to test: the learner's situation was never explored." },
+      "B.hesitation_check": { "r": 0, "why": "Pushes payment straight over the 'umm'.", "ev": ["g9"], "resp": ["g10"], "landed": false, "better": "Aap thoda ruke. Kuch doubt hai?", "conf": "high" },
+      "B.driver_named": { "r": 1, "why": "Never finds out why they want it.", "ev": ["g3"], "resp": [], "landed": false, "conf": "medium" },
+      "B.decision_maker": { "r": 1, "why": "Never asks who else decides.", "ev": ["g7"], "resp": [], "landed": false, "conf": "medium" },
+      "B.frame_held": { "r": 1, "why": "No structure beyond the offer.", "ev": ["g3"], "resp": [], "landed": false, "conf": "medium" },
+      "B.need_before_pitch": { "r": 0, "why": "Pitches before any need.", "ev": ["g3"], "resp": ["g4"], "landed": false, "conf": "high" },
+      "B.implication": { "r": 1, "why": "No question about what waiting costs.", "ev": ["g7"], "resp": [], "landed": false, "conf": "low" },
+      "B.true_anchor": { "r": 0, "why": "An EMI with no total.", "ev": ["g5"], "resp": ["g6"], "landed": false, "better": "Total fee batata hoon, phir monthly.", "conf": "high" },
+      "B.learner_voiced_plan": { "r": 2, "why": "The learner agrees to a plan the counsellor set.", "ev": ["g9"], "resp": ["g10"], "landed": false, "conf": "medium" },
+      "B.change_talk_shift": { "r": 1, "why": "The counsellor does all the arguing.", "ev": ["g7"], "resp": [], "landed": false, "conf": "medium" },
+      "B.advance": { "r": 2, "why": "Payment agreed with no time.", "ev": ["g9"], "resp": ["g10"], "landed": false, "conf": "medium" }
+    },
+    "moments": [],
+    "flags": [
+      { "code": "false_urgency", "ev": ["g5|sirf aaj tak ye fees hai", "g7|kal se fees badh jayegi"], "why": "Says the fee ends today with no date or source." },
+      { "code": "hidden_total", "ev": ["g5|Sirf 4,999 per month"], "why": "The monthly amount is given and the total never is." }
+    ],
+    "learner": { "motive": null, "fear": null, "stage": "comparing", "style": "Short answers, asks about money first.", "change": [["g10", "activation", 3], ["g12", "commitment", 1]], "sustain": [["g8", "hesitation", 1]] },
+    "questions": [
+      { "q": "g4|Fees kitni hai?", "topic": "fees", "answer": ["g5"], "status": "partly_answered", "confirmed": null },
+      { "q": "g8|exam online hote hain?", "topic": "exam mode", "answer": ["g9|exam sab online hain"], "status": "answered", "confirmed": null }
+    ],
+    "promises": [
+      { "by": "counsellor", "do": "Send the payment link", "due": null, "agreed": "agreed", "ev": ["g9", "g10"] },
+      { "by": "learner", "do": "Pay the fee", "due": null, "agreed": "agreed", "ev": ["g10", "g11"] }
+    ],
+    "decisive": [["g7", "down", "Adds a deadline that nobody confirmed.", ["g7"]]],
+    "openness": [["g4", 0, "Asks the price"], ["g8", -1, "Hesitates at the deadline"]],
+    "coaching": {
+      "keep": [["You answered the exam question directly.", ["g9|exam sab online hain"]]],
+      "fix": [["Drop the deadline unless it's real and dated.", ["g7"], "Fees same hi hai, aap aaram se dekh lijiye."], ["Say the total before the EMI.", ["g5"], "Pehle total fee batata hoon, phir monthly dekhte hain."]],
+      "practise": "Pehle total batata hoon, phir monthly.",
+      "thirty": ["You got a direct answer in on exams.", "Say the total and drop the deadline.", "What is the total fee?"]
+    }
+  },
+  "strategy": null
+}

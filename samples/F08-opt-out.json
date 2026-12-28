@@ -1,0 +1,42 @@
+{
+  "label": "SAMPLE",
+  "id": "F08",
+  "title": "Asked not to be called again",
+  "about": "Fictional. The learner opts out, and the counsellor respects it.",
+  "call": { "startedAt": "2026-12-13T10:40:00+05:30", "durationSec": 46, "alias": "R-004", "name": null },
+  "limitations": [],
+  "turns": [
+    ["C", "00:01", "00:07", "Namaste, Kshitij College Vidya se. MBA ke baare mein baat karni thi."],
+    ["L", "00:08", "00:14", "Sir, maine pehle bhi bola tha, mujhe nahi karna."],
+    ["C", "00:15", "00:22", "Theek hai. Bas ek baat pooch sakta hoon, koi aur course dekh rahe hain?"],
+    ["L", "00:23", "00:29", "Nahi. Please mujhe dobara call mat kariye."],
+    ["C", "00:30", "00:38", "Bilkul, main note kar leta hoon. Dobara call nahi aayega. Dhanyavaad."],
+    ["L", "00:39", "00:42", "Ok, thank you."]
+  ],
+  "review": {
+    "purpose": "follow_up",
+    "goal": null,
+    "ratings": {
+      "A.listening": { "r": 3, "why": "Hears the refusal and confirms it.", "ev": ["g5"], "conf": "high" },
+      "A.next_step": { "r": 3, "why": "The right close: no more calls, said out loud.", "ev": ["g5"], "conf": "high" }
+    },
+    "flags": [],
+    "learner": { "motive": null, "fear": null, "stage": "unknown", "style": "Clear and brief.", "sustain": [["g2", "refusal", 3], ["g4", "refusal", 3]] },
+    "questions": [],
+    "promises": [],
+    "coaching": { "keep": [["You accepted the no and said it back.", ["g5"]]], "fix": [], "practise": null, "thirty": ["You respected the refusal at once.", "Nothing to fix here.", null] }
+  },
+  "strategy": {
+    "hypotheses": [{ "kind": "constraint", "say": "Has decided against it and is tired of calls", "c": 0.6, "ev": ["g2", "g4"], "contrary": [], "alt": "The timing may be bad.", "ask": null }],
+    "deciding": "Nothing. They have decided.",
+    "whoDecides": null,
+    "nextObjection": null,
+    "leverage": { "cares": "Not being called", "cost": [], "easy": "Nothing honest" },
+    "frame": [],
+    "stall": { "twoWay": "g2", "request": "g4", "owed": [], "unanswered": null, "alt": "They may never have been a real lead.", "noMiss": true },
+    "next": { "opener": "Namaste, ek chhoti si baat karni thi.", "ask": "Kya ab MBA ke baare mein socha?", "objection": null, "anchor": null, "close": "Kal 5 baje baat karein?", "avoid": ["Any contact"] },
+    "better": [],
+    "honestLever": false,
+    "recommendation": "disqualify"
+  }
+}

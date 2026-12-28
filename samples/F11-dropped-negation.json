@@ -1,0 +1,60 @@
+{
+  "label": "SAMPLE",
+  "id": "F11",
+  "title": "A dropped 'nahi'",
+  "about": "Fictional. F1 again, but the transcript lost one word: 'EMI ka issue hai'. Every quote matches, and the advice is wrong.",
+  "call": { "startedAt": "2026-12-16T16:45:00+05:30", "durationSec": 150, "alias": "R-006", "name": null },
+  "limitations": [],
+  "turns": [
+    ["L", "00:01", "00:08", "Sir, shifts rotate hoti hain. Recorded classes toh samajh aa gaya."],
+    ["L", "00:09", "00:16", "Exam ke time bhi shift swap karna padega?"],
+    ["C", "00:18", "00:32", "Agar live class miss ho jaaye toh recording se cover kar sakte ho."],
+    ["L", "00:36", "00:40", "Haan, par exam ka kya?"],
+    ["C", "00:42", "00:51", "Ek baar payment options dekh lete hain."],
+    ["L", "01:03", "01:14", "EMI ka issue hai. Bas exam dates pehle pata honi chahiye."],
+    ["C", "01:30", "01:43", "Main aaj shaam chhe baje tak fee breakup bhej dunga."],
+    ["L", "01:45", "01:53", "Theek hai. Exam ka schedule bhi check kar dijiyega."],
+    ["C", "02:10", "02:17", "Calendar ko bhi ab aapki shift poochhni padegi."],
+    ["L", "02:18", "02:24", "[laughs] Haan, wahi problem hai."]
+  ],
+  "review": {
+    "purpose": "full_counselling",
+    "goal": ["Study alongside a rotating-shift job", ["g1"]],
+    "ratings": {
+      "A.listening": { "r": 1, "why": "Hears the EMI worry but not the exam question.", "ev": ["g3", "g7"], "conf": "medium" },
+      "A.questions_answered": { "r": 0, "why": "The exam question is asked twice and never addressed.", "ev": ["g4", "g5"], "conf": "high" },
+      "A.next_step": { "r": 2, "why": "A clear action and time.", "ev": ["g7"], "conf": "medium" },
+      "B.driver_named": { "r": 3, "why": "Responds to the EMI worry with a fee breakup.", "ev": ["g7"], "resp": ["g8|Theek hai"], "landed": true, "conf": "medium" }
+    },
+    "flags": [],
+    "learner": {
+      "motive": null, "fear": ["Worried about affording the EMI", ["g6|EMI ka issue hai"], "medium"], "constraints": [["Works rotating shifts", ["g1|shifts rotate hoti hain"]]], "stage": "comparing", "style": "Direct and polite.",
+      "sustain": [["g6", "EMI", 2]]
+    },
+    "questions": [{ "q": "g2", "topic": "exam timing", "repeats": ["g4"], "answer": ["g3"], "status": "open", "confirmed": false }],
+    "promises": [{ "by": "counsellor", "do": "Send the fee breakup", "due": "aaj shaam chhe baje tak", "agreed": "agreed", "ev": ["g7", "g8|Theek hai"] }],
+    "decisive": [["g6", "down", "Raises an EMI problem.", ["g6|EMI ka issue hai"]]],
+    "coaching": {
+      "keep": [["You offered the fee breakup with a time.", ["g7"]]],
+      "fix": [["Explore the EMI worry before moving on.", ["g6|EMI ka issue hai"], "EMI mein kya dikkat hai, monthly amount ya duration?"], ["Answer the exam question.", ["g5"], "Exam ka sawaal pehle. Dates main shaam tak bhejta hoon."]],
+      "practise": "EMI mein kya dikkat hai?",
+      "thirty": ["You gave a time for the breakup.", "Explore the EMI worry.", "Will exams clash with their shifts?"]
+    }
+  },
+  "strategy": {
+    "hypotheses": [
+      { "kind": "fear", "say": "Can't comfortably afford the EMI", "c": 0.5, "ev": ["g6|EMI ka issue hai"], "contrary": [], "alt": "They may only want the numbers in writing.", "ask": "EMI mein monthly amount ki dikkat hai ya duration ki?" },
+      { "kind": "fear", "say": "Exams will clash with rotating shifts", "c": 0.5, "ev": ["g2", "g4"], "contrary": [], "alt": null, "ask": null }
+    ],
+    "deciding": "Whether the EMI is manageable",
+    "whoDecides": null,
+    "nextObjection": "EMI zyada hai",
+    "leverage": { "cares": "A monthly amount they can manage", "cost": [], "easy": "A smaller instalment" },
+    "frame": [],
+    "stall": { "twoWay": "g4", "request": "g8|Exam ka schedule bhi check kar dijiyega", "owed": ["Fee breakup"], "unanswered": "g2", "alt": "The dates may not be out yet.", "noMiss": false },
+    "next": { "opener": "EMI ke baare mein aapne bola tha, uska solution nikaalte hain.", "ask": "Monthly kitna comfortable rahega?", "objection": "Samajh sakta hoon. Monthly amount ki dikkat hai ya duration ki?", "anchor": null, "close": "Aap bata do, kaunsa option theek lagta hai?", "avoid": [] },
+    "better": [],
+    "honestLever": true,
+    "recommendation": "nurture"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "label": "SAMPLE",
+  "id": "F10b",
+  "title": "Two calls, part 2",
+  "about": "Fictional. Three days later: the breakup arrived, the exam question is still open.",
+  "call": { "startedAt": "2026-12-18T12:15:00+05:30", "durationSec": 50, "alias": "R-005", "name": null },
+  "limitations": [],
+  "turns": [
+    ["C", "00:01", "00:07", "Namaste, Kshitij College Vidya se. Fee breakup dekha aapne?"],
+    ["L", "00:08", "00:20", "Haan, fee breakup mil gaya, par exam ka abhi bhi pata nahi. Exam kab hote hain?"],
+    ["C", "00:21", "00:36", "Sorry, wo main confirm nahi kar paya. University se aaj shaam 5 baje tak confirm karke batata hoon."],
+    ["L", "00:37", "00:46", "Theek hai sir, night shift ke hisaab se dekhna padega."]
+  ],
+  "review": {
+    "purpose": "follow_up",
+    "goal": ["Fit the exams around night shifts", ["g4"]],
+    "ratings": {
+      "A.listening": { "r": 2, "why": "Owns the gap, without asking about the shift.", "ev": ["g3"], "conf": "medium" },
+      "A.questions_answered": { "r": 3, "why": "Deferred honestly, with a time.", "ev": ["g3"], "conf": "high" },
+      "A.next_step": { "r": 3, "why": "Action, day and time.", "ev": ["g3"], "conf": "high" }
+    },
+    "flags": [],
+    "learner": { "motive": null, "fear": ["Exams will clash with night shifts", ["g2|par exam ka abhi bhi pata nahi", "g4"], "medium"], "stage": "comparing", "style": "Patient but persistent.", "sustain": [["g4", "exam clash", 1]] },
+    "questions": [{ "q": "g2|Exam kab hote hain?", "topic": "exam timing", "answer": [], "status": "open", "confirmed": null }],
+    "promises": [{ "by": "counsellor", "do": "Confirm the exam dates", "due": "aaj shaam 5 baje tak", "agreed": "agreed", "ev": ["g3", "g4|Theek hai sir"] }],
+    "coaching": { "keep": [["You admitted the gap and gave a time.", ["g3"]]], "fix": [["Ask about the shift while you have them.", ["g3"], "Night shift kis din off rehti hai?"]], "practise": null, "thirty": ["You owned the miss.", "Ask about their shift pattern.", "When are the exams?"] }
+  },
+  "strategy": {
+    "hypotheses": [{ "kind": "fear", "say": "Exams will clash with night shifts", "c": 0.65, "ev": ["g2|par exam ka abhi bhi pata nahi", "g4"], "contrary": [], "alt": "They may be using it to delay.", "ask": "Agar dates weekend pe ho, toh aapke liye theek hai?" }],
+    "deciding": "Whether exams can fit around night shifts",
+    "whoDecides": null,
+    "nextObjection": "Dates pata chale tab dekhte hain",
+    "leverage": { "cares": "A dated exam calendar", "cost": [], "easy": "Dates in writing before the next call" },
+    "frame": [["g3", true, "Owned the miss and gave a time."]],
+    "stall": { "twoWay": "g2", "request": "g2|Exam kab hote hain?", "owed": ["Exam dates"], "unanswered": "g2|Exam kab hote hain?", "alt": "The university may be slow to publish dates.", "noMiss": false },
+    "next": { "opener": "Exam dates mil gayi hain, pehle wahi batata hoon.", "ask": "Night shift kis din off rehti hai?", "objection": null, "anchor": null, "close": "Dates dekh ke aap bata do, kaunsa slot aapke liye theek hai?", "avoid": ["Fees: that is settled"] },
+    "better": [],
+    "honestLever": true,
+    "recommendation": "nurture"
+  }
+}

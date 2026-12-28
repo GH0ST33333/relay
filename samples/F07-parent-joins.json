@@ -1,0 +1,49 @@
+{
+  "label": "SAMPLE",
+  "id": "F07",
+  "title": "A parent joins",
+  "about": "Fictional. The father speaks for three turns. His words aren't the learner's commitment.",
+  "call": { "startedAt": "2026-12-15T19:10:00+05:30", "durationSec": 110, "alias": "R-008", "name": null },
+  "limitations": [],
+  "turns": [
+    ["C", "00:01", "00:08", "Namaste, Kshitij College Vidya se. BCA ke liye baat hui thi."],
+    ["L", "00:09", "00:16", "Haan sir. Papa bhi saath mein hain, unse baat kar lijiye."],
+    ["O:parent", "00:17", "00:25", "Namaste. Ye degree regular jaisi maani jaati hai kya?"],
+    ["C", "00:26", "00:42", "Namaste sir. UGC-DEB approved hai, isliye government exam ke liye valid hai. Approval letter main aaj bhej deta hoon."],
+    ["O:parent", "00:43", "00:48", "Aur fees kitni lagegi?"],
+    ["C", "00:49", "01:02", "Total 75,000, teen saal mein. Har semester 12,500."],
+    ["O:parent", "01:03", "01:14", "Theek hai, hum ghar pe baat karke kal fees bhar denge."],
+    ["L", "01:15", "01:24", "Sir, mujhe coding seekhni hai, isliye BCA karna hai."],
+    ["C", "01:25", "01:38", "Achha, coding ke liye. Toh kal papa aur aap dono ke saath 7 baje baat karein?"],
+    ["L", "01:39", "01:46", "Haan sir, kal 7 baje theek hai."]
+  ],
+  "review": {
+    "purpose": "full_counselling",
+    "goal": ["Learn coding through a BCA", ["g8"]],
+    "ratings": {
+      "A.discovery": { "r": 1, "why": "The learner's goal came up only because they offered it.", "ev": ["g9"], "conf": "medium" },
+      "A.clarity_accuracy": { "r": 3, "why": "Total and per-semester amounts are both clear.", "ev": ["g6"], "conf": "high" },
+      "A.questions_answered": { "r": 3, "why": "Both of the father's questions were answered.", "ev": ["g4", "g6"], "conf": "high" },
+      "A.next_step": { "r": 4, "why": "Day, time and everyone who should be there.", "ev": ["g9"], "conf": "high" },
+      "B.decision_maker": { "r": 4, "why": "Books a call that includes the father.", "ev": ["g9"], "resp": ["g10"], "landed": true, "conf": "high" },
+      "B.true_anchor": { "r": 1, "why": "Fee stated with no reference.", "ev": ["g6"], "resp": ["g7"], "landed": false, "conf": "low" }
+    },
+    "moments": [{ "t": "decision_maker_question", "before": ["g7"], "move": ["g9"], "resp": ["g10"], "label": "confirmed", "landed": true, "alt": null }],
+    "flags": [],
+    "learner": {
+      "motive": ["Wants to learn coding", ["g8"], "high"], "fear": null, "deciders": [["Father", ["g2", "g7"]]], "stage": "comparing", "style": "Lets the father ask the hard questions.",
+      "change": [["g7", "commitment", 3], ["g8", "desire", 2]]
+    },
+    "questions": [
+      { "q": "g3|Ye degree regular jaisi maani jaati hai kya?", "topic": "validity", "answer": ["g4"], "status": "answered", "confirmed": null },
+      { "q": "g5", "topic": "fees", "answer": ["g6"], "status": "answered", "confirmed": true }
+    ],
+    "promises": [
+      { "by": "counsellor", "do": "Send the approval letter", "due": "aaj", "agreed": "proposed", "ev": ["g4|Approval letter main aaj bhej deta hoon"] },
+      { "by": "other", "do": "Discuss at home, then pay", "due": "kal", "agreed": "proposed", "ev": ["g7"] }
+    ],
+    "decisive": [["g8", "up", "The learner says the goal in their own words.", ["g8"]]],
+    "coaching": { "keep": [["You planned the next call with both of them.", ["g9"]]], "fix": [["Ask the learner's goal before the fees.", ["g6"], "Aap batao, BCA kis cheez ke liye karna hai?"]], "practise": null, "thirty": ["You booked both of them for the next call.", "Ask the learner's own goal first.", null] }
+  },
+  "strategy": null
+}

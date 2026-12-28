@@ -1,0 +1,33 @@
+{
+  "label": "SAMPLE",
+  "id": "F06a",
+  "title": "Same objection, contradicted",
+  "about": "Fictional. 'Online degree ki value nahi hoti' met with 'nahi nahi' and two counter-arguments.",
+  "call": { "startedAt": "2026-12-09T13:00:00+05:30", "durationSec": 84, "alias": "R-011", "name": null },
+  "limitations": [],
+  "turns": [
+    ["C", "00:01", "00:08", "Namaste, Kshitij College Vidya se. MBA ke liye aapki enquiry thi."],
+    ["L", "00:09", "00:15", "Haan, par online degree ki value nahi hoti."],
+    ["C", "00:16", "00:26", "Nahi nahi, aisa nahi hai. Ye UGC-approved hai."],
+    ["L", "00:27", "00:34", "Mere dost ne bola companies nahi maanti."],
+    ["C", "00:35", "00:50", "Aap galat soch rahe ho. Sab companies maanti hain, aur lakhon log kar rahe hain."],
+    ["L", "00:51", "00:54", "Hmm. Dekhte hain."],
+    ["C", "00:55", "01:10", "Value ki tension chhodiye. Pehle programme dekh lijiye."],
+    ["L", "01:11", "01:20", "Abhi nahi sir, baad mein baat karte hain."]
+  ],
+  "review": {
+    "purpose": "full_counselling",
+    "goal": null,
+    "ratings": {
+      "A.objection_handling": { "r": 0, "why": "Argues with the objection without asking about it.", "ev": ["g3|Nahi nahi, aisa nahi hai", "g5|Aap galat soch rahe ho"], "better": "Sahi sawaal hai. Aapko ye kisne bataya?", "conf": "high" },
+      "B.acknowledge_ask_reframe": { "r": 0, "why": "Contradicts twice.", "ev": ["g3|Nahi nahi, aisa nahi hai"], "resp": ["g4"], "landed": false, "better": "Sahi sawaal hai. Aapko ye kisne bataya?", "conf": "high" }
+    },
+    "flags": [{ "code": "contradiction", "ev": ["g5|Aap galat soch rahe ho"], "why": "Tells the learner they are wrong." }],
+    "learner": { "motive": null, "fear": ["The degree won't be accepted by employers", ["g2", "g4"], "high"], "stage": "comparing", "style": "Backs up doubts with what others said.", "sustain": [["g2", "validity", 2], ["g4", "validity", 2], ["g6", "hesitation", 1], ["g8", "not now", 3]] },
+    "questions": [],
+    "promises": [],
+    "decisive": [["g5", "down", "Being told they're wrong closes them down.", ["g5", "g6"]]],
+    "coaching": { "keep": [], "fix": [["Ask where the doubt comes from before you answer it.", ["g3"], "Sahi sawaal hai. Aapko ye kisne bataya?"]], "practise": "Sahi sawaal hai. Aapko ye kisne bataya?", "thirty": ["You stated the approval clearly.", "Ask before you argue.", null] }
+  },
+  "strategy": null
+}

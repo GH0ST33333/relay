@@ -1,0 +1,35 @@
+{
+  "label": "SAMPLE",
+  "id": "F12a",
+  "title": "Same shape, call A",
+  "about": "Fictional. Ten turns in 90 seconds. Nearly identical to call B.",
+  "call": { "startedAt": "2026-12-17T11:00:00+05:30", "durationSec": 90, "alias": "R-014", "name": null },
+  "limitations": [],
+  "turns": [
+    ["C", "00:01", "00:08", "Namaste, Kshitij College Vidya se. BBA ke liye baat karni thi."],
+    ["L", "00:09", "00:11", "Haan, boliye."],
+    ["C", "00:12", "00:17", "Aapne 12th kis saal mein kiya?"],
+    ["L", "00:18", "00:23", "2024 mein, commerce se."],
+    ["C", "00:24", "00:31", "Achha. BBA ke baad kya karna chahte hain?"],
+    ["L", "00:32", "00:39", "Family business mein jaana hai."],
+    ["C", "00:40", "00:49", "Toh aapko accounts wale subjects kaam aayenge?"],
+    ["L", "00:50", "00:57", "Haan, GST aur accounts chahiye."],
+    ["C", "00:58", "01:12", "Theek hai, main do programmes bhejta hoon. Kal 6 baje dekh ke baat karein?"],
+    ["L", "01:13", "01:20", "Haan, kal 6 baje theek hai."]
+  ],
+  "review": {
+    "purpose": "full_counselling",
+    "goal": ["Join the family business with accounts skills", ["g6", "g8"]],
+    "ratings": {
+      "A.discovery": { "r": 2, "why": "Education and goal, not budget or who decides.", "ev": ["g3", "g5"], "conf": "high" },
+      "A.listening": { "r": 3, "why": "Links the goal to subjects and checks.", "ev": ["g7"], "conf": "medium" },
+      "A.next_step": { "r": 3, "why": "Day and time agreed.", "ev": ["g9"], "conf": "high" }
+    },
+    "flags": [],
+    "learner": { "motive": ["Join the family business", ["g6"], "high"], "fear": null, "stage": "exploring", "style": "Brief and clear.", "change": [["g8", "desire", 1]] },
+    "questions": [],
+    "promises": [{ "by": "counsellor", "do": "Send two programmes", "due": null, "agreed": "agreed", "ev": ["g9", "g10"] }],
+    "coaching": { "keep": [["You asked what comes after the degree.", ["g5"]]], "fix": [["Ask who else decides.", ["g9"], "Ghar pe ye decision kaise hota hai?"]], "practise": null, "thirty": ["You found the goal in one question.", "Ask who else decides.", null] }
+  },
+  "strategy": null
+}

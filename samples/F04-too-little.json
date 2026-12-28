@@ -1,0 +1,42 @@
+{
+  "label": "SAMPLE",
+  "id": "F04",
+  "title": "Too little evidence",
+  "about": "Fictional. Ninety seconds, one fee question answered well, mostly 'haan ji'.",
+  "call": { "startedAt": "2026-12-11T11:05:00+05:30", "durationSec": 76, "alias": "R-009", "name": null },
+  "limitations": [],
+  "turns": [
+    ["C", "00:01", "00:07", "Namaste, Kshitij College Vidya se. Kal aapne fees poochhi thi."],
+    ["L", "00:08", "00:10", "Haan ji."],
+    ["C", "00:11", "00:16", "Abhi do minute baat kar sakte hain?"],
+    ["L", "00:17", "00:19", "Haan ji."],
+    ["L", "00:20", "00:25", "Total fees kitni hai?"],
+    ["C", "00:26", "00:38", "Total 90,000 hai, chhe semester mein 15-15 hazaar. Exam fee isi mein hai."],
+    ["L", "00:39", "00:41", "Achha."],
+    ["C", "00:42", "00:50", "Isse clear hua, ya kuch aur bataun?"],
+    ["L", "00:51", "00:53", "Haan ji."],
+    ["C", "00:54", "01:04", "Theek hai, main ye WhatsApp pe likh ke bhej deta hoon."],
+    ["L", "01:05", "01:07", "Ji theek hai."],
+    ["C", "01:08", "01:12", "Dhanyavaad."]
+  ],
+  "review": {
+    "purpose": "fee_clarification",
+    "goal": null,
+    "ratings": {
+      "A.clarity_accuracy": { "r": 3, "why": "Total, instalments and what's included, in one line.", "ev": ["g6"], "conf": "high" },
+      "A.questions_answered": { "r": 4, "why": "Answered at once and checked.", "ev": ["g6", "g8"], "conf": "high" },
+      "A.listening": { "unknown": "Nothing to restate." },
+      "A.objection_handling": { "na": "No objection." },
+      "A.next_step": { "unknown": "Only a message to send." },
+      "B.true_anchor": { "r": 1, "why": "Fee stated with no reference.", "ev": ["g6"], "resp": ["g7"], "landed": false, "conf": "medium" },
+      "B.hesitation_check": { "na": "No hesitation." },
+      "B.acknowledge_ask_reframe": { "na": "No resistance." }
+    },
+    "flags": [],
+    "learner": { "motive": null, "fear": null, "stage": "unknown", "style": "Short answers." },
+    "questions": [{ "q": "g5", "topic": "fees", "answer": ["g6"], "status": "answered", "confirmed": null }],
+    "promises": [{ "by": "counsellor", "do": "Send the fees on WhatsApp", "due": null, "agreed": "agreed", "ev": ["g10", "g11"] }],
+    "coaching": { "keep": [["Clear total in one line.", ["g6"]]], "fix": [], "practise": null, "thirty": ["You answered the fee question in one line.", "Ask one question about their goal before you hang up.", null] }
+  },
+  "strategy": null
+}

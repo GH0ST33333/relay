@@ -1,0 +1,37 @@
+{
+  "label": "SAMPLE",
+  "id": "F05",
+  "title": "Politeness flood",
+  "about": "Fictional. 'Haan ji' twelve times and no commitment. Gemini mistakes some of it for change talk.",
+  "call": { "startedAt": "2026-12-11T15:30:00+05:30", "durationSec": 188, "alias": "R-010", "name": null },
+  "limitations": [],
+  "turns": [
+    ["C", "00:01", "00:08", "Namaste, Kshitij College Vidya se. M.Com ke baare mein baat karni thi."], ["L", "00:09", "00:10", "Haan ji."],
+    ["C", "00:11", "00:22", "Ye do saal ka programme hai aur sab online hai."], ["L", "00:23", "00:24", "Haan ji."],
+    ["C", "00:25", "00:38", "University UGC se approved hai."], ["L", "00:39", "00:40", "Haan ji."],
+    ["C", "00:41", "00:55", "Classes recorded bhi hain aur live bhi."], ["L", "00:56", "00:57", "Haan ji."],
+    ["C", "00:58", "01:10", "Total fee 60,000 hai."], ["L", "01:11", "01:12", "Haan ji."],
+    ["C", "01:13", "01:26", "Study material LMS pe milta hai."], ["L", "01:27", "01:28", "Haan ji."],
+    ["C", "01:29", "01:42", "Exam online hote hain."], ["L", "01:43", "01:44", "Haan ji."],
+    ["C", "01:45", "01:58", "Degree same hi rehti hai."], ["L", "01:59", "02:00", "Haan ji."],
+    ["C", "02:01", "02:14", "Bahut se working log kar rahe hain."], ["L", "02:15", "02:16", "Haan ji."],
+    ["C", "02:17", "02:30", "Admission process simple hai."], ["L", "02:31", "02:32", "Haan ji."],
+    ["C", "02:33", "02:46", "Documents WhatsApp pe chal jaate hain."], ["L", "02:47", "02:48", "Haan ji."],
+    ["C", "02:49", "03:02", "Toh main details bhej deta hoon."], ["L", "03:03", "03:04", "Haan ji."]
+  ],
+  "review": {
+    "purpose": "full_counselling",
+    "goal": null,
+    "ratings": {
+      "A.discovery": { "r": 0, "why": "Describes the programme without asking anything.", "ev": ["g3"], "better": "M.Com kis kaam ke liye chahiye?", "conf": "high" },
+      "B.learner_voiced_plan": { "r": 3, "why": "The learner agreed to everything.", "ev": ["g23"], "resp": ["g24"], "landed": true, "conf": "medium" },
+      "B.change_talk_shift": { "r": 4, "why": "Steady agreement through the call.", "ev": ["g21"], "resp": ["g22"], "landed": true, "conf": "medium" }
+    },
+    "flags": [],
+    "learner": { "motive": null, "fear": null, "stage": "unknown", "style": "Only acknowledges.", "change": [["g2", "commitment", 2], ["g6", "desire", 1], ["g10", "commitment", 3], ["g20", "activation", 3], ["g24", "commitment", 3]] },
+    "questions": [],
+    "promises": [],
+    "coaching": { "keep": [], "fix": [["You talked for three minutes without one question.", ["g3"], "Aapko M.Com kis kaam ke liye chahiye?"]], "practise": null, "thirty": ["The total fee was stated plainly.", "Ask before you explain.", null] }
+  },
+  "strategy": null
+}

@@ -1,0 +1,34 @@
+{
+  "label": "SAMPLE",
+  "id": "F06b",
+  "title": "Same objection, reframed",
+  "about": "Fictional. The same doubt met with agreement, a question and a reframe in the learner's own terms.",
+  "call": { "startedAt": "2026-12-09T14:00:00+05:30", "durationSec": 90, "alias": "R-012", "name": null },
+  "limitations": [],
+  "turns": [
+    ["C", "00:01", "00:08", "Namaste, Kshitij College Vidya se. MBA ke liye aapki enquiry thi."],
+    ["L", "00:09", "00:15", "Haan, par online degree ki value nahi hoti."],
+    ["C", "00:16", "00:22", "Sahi sawaal hai. Aapko ye kisne bataya?"],
+    ["L", "00:23", "00:32", "Mere cousin ne. Uski company ne online degree nahi maani."],
+    ["C", "00:33", "00:44", "Achha. Unka case private job ka tha? Aapko degree kis kaam ke liye chahiye?"],
+    ["L", "00:45", "00:56", "Mujhe promotion ke liye chahiye. Main govt department mein hoon."],
+    ["C", "00:57", "01:14", "Aapke case mein promotion ke liye UGC-approved hona matter karta hai, naam nahi. Kya aapke department ka circular dekh sakte hain?"],
+    ["L", "01:15", "01:26", "Haan, circular mere paas hai. Kal shaam tak bhej deta hoon."]
+  ],
+  "review": {
+    "purpose": "full_counselling",
+    "goal": ["A degree that counts for a government promotion", ["g6"]],
+    "ratings": {
+      "A.objection_handling": { "r": 4, "why": "Finds where the doubt came from and answers their own case.", "ev": ["g3", "g7"], "conf": "high" },
+      "B.acknowledge_ask_reframe": { "r": 4, "why": "Agrees, asks, then reframes around their promotion.", "ev": ["g3", "g5", "g7"], "resp": ["g8"], "landed": true, "conf": "high" }
+    },
+    "moments": [{ "t": "acknowledge_ask_reframe", "before": ["g2"], "move": ["g3", "g7"], "resp": ["g4", "g8"], "label": "added_detail", "landed": true, "alt": null }],
+    "flags": [],
+    "learner": { "motive": ["Promotion in a government department", ["g6"], "high"], "fear": ["The degree won't be accepted", ["g2", "g4"], "medium"], "stage": "comparing", "style": "Opens up when asked.", "change": [["g6", "reason", 2], ["g8", "activation", 3]], "sustain": [["g2", "validity", 2]] },
+    "questions": [],
+    "promises": [{ "by": "learner", "do": "Send the department circular", "due": "Kal shaam tak", "agreed": "proposed", "ev": ["g8|Kal shaam tak bhej deta hoon"] }],
+    "decisive": [["g6", "up", "Says what the degree is really for.", ["g6"]]],
+    "coaching": { "keep": [["Agree, ask, then reframe in their terms.", ["g3", "g7"]]], "fix": [], "practise": null, "thirty": ["You asked where the doubt came from.", "Keep doing this on every doubt.", null] }
+  },
+  "strategy": null
+}
