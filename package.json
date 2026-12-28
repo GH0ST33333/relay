@@ -1,0 +1,26 @@
+{
+  "name": "relay",
+  "version": "5.1.0-phase1",
+  "description": "Private call-review and training engine. Static site, no server, no runtime dependencies.",
+  "private": true,
+  "type": "module",
+  "config": {
+    "vaultOrigin": "http://localhost:41730"
+  },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "build:check": "node tools/build.mjs --check",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "node tools/lint.mjs",
+    "test": "node tools/test.mjs",
+    "check": "npm run typecheck && npm run lint && npm run test && npm run build:check",
+    "e2e": "node tools/e2e.mjs",
+    "precommit": "sh tools/precommit-check.sh",
+    "start": "python3 tools/serve.py"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "fake-indexeddb": "6.2.9",
+    "typescript": "7.1.2"
+  }
+}

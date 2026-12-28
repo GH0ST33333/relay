@@ -1,0 +1,30 @@
+# Build and test leftovers
+node_modules/
+.cache/
+test-results/
+.DS_Store
+
+# Real data must never get here. tools/precommit-check.sh is the second lock.
+private/
+*.relay
+.env
+.env.*
+*.mp3
+*.m4a
+*.wav
+*.aac
+*.ogg
+*.oga
+*.opus
+*.flac
+*.amr
+*.3gp
+*.wma
+*.aif
+*.aiff
+*.caf
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.avi

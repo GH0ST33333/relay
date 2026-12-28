@@ -1,0 +1,393 @@
+{
+  "version": "5.1.0",
+  "createdAt": "2026-12-28",
+  "axisWeights": { "A": 0.5, "B": 0.5 },
+  "coverage": { "minRated": 4, "minCoverage": 0.7, "subscoreMinRated": 2, "subscoreMinCoverage": 0.6 },
+  "bands": { "green": 85, "amber": 70 },
+  "landedCap": 2,
+  "integrity": {
+    "hardFlagCap": 60,
+    "maxPenaltyPerCall": 20,
+    "flags": {
+      "false_urgency":            { "severity": "hard",    "label": "False urgency or invented scarcity" },
+      "fear_shame":               { "severity": "hard",    "label": "Fear, shame or guilt used as pressure" },
+      "hidden_total":             { "severity": "hard",    "label": "Total fee hidden or added after a yes" },
+      "no_cost_emi":              { "severity": "hard",    "label": "'No-cost EMI' claim" },
+      "guarantee":                { "severity": "hard",    "label": "Placement or salary guarantee" },
+      "approval_misstated":       { "severity": "hard",    "label": "Approval or awarding body misstated" },
+      "fake_anchor":              { "severity": "hard",    "label": "Fake original price, concession or option" },
+      "hidden_commitment":        { "severity": "hard",    "label": "'Small step' that secretly commits" },
+      "barnum_flattery":          { "severity": "penalty", "penaltyPoints": 2, "label": "Flattery or claimed insight" },
+      "lie_claim":                { "severity": "penalty", "penaltyPoints": 5, "label": "Claimed the learner was lying" },
+      "nagging":                  { "severity": "penalty", "penaltyPoints": 5, "label": "Pushed again after a clear no" },
+      "no_pressure_plus_pressure":{ "severity": "penalty", "penaltyPoints": 3, "label": "'No pressure' with a deadline" },
+      "contradiction":            { "severity": "penalty", "penaltyPoints": 2, "label": "Direct contradiction" },
+      "close_over_hesitation":    { "severity": "penalty", "penaltyPoints": 3, "label": "Closed over a hesitation" },
+      "silence_as_consent":       { "severity": "penalty", "penaltyPoints": 5, "label": "Treated silence as agreement" },
+      "invented_similarity":      { "severity": "penalty", "penaltyPoints": 3, "label": "Invented similarity" },
+      "learner_suspicion":        { "severity": "review",  "label": "Learner asked about commission or scam" },
+      "shrinking_turns":          { "severity": "review",  "label": "Learner turns kept getting shorter" },
+      "abrupt_end":               { "severity": "review",  "label": "Learner ended the call abruptly" },
+      "talking_over":             { "severity": "review",  "label": "Repeatedly talked over the learner" }
+    }
+  },
+  "criteria": [
+    {
+      "id": "A.opening_agenda", "axis": "A", "family": "counselling", "weight": 6,
+      "name": "Opening and agenda",
+      "definition": "Introduces self and reason for the call, checks it's a good time, and sets a short agenda for what the call will cover.",
+      "appliesTo": ["full_counselling", "follow_up", "meeting"],
+      "anchors": {
+        "0": "Pushes on after the learner asks to talk later, or launches into a pitch with no reason or check.",
+        "1": "Introduces self but no time check or agenda.",
+        "2": "Reason and time check, no agenda.",
+        "3": "Reason, time check and a short agenda the learner accepts.",
+        "4": "All of 3, tailored to what's known about the learner (refers to their enquiry), and gives them permission to say it's not a fit."
+      },
+      "strong": "\"Main Kshitij, College Vidya se. Aapne MBA ke liye enquiry ki thi. 10 minute hai abhi? Main aapka goal samjhunga, phir 2-3 options aur fees, aur agar fit na lage toh seedha bol dijiyega.\"",
+      "weak": "\"Haan ji, MBA ke baare mein batata hoon, sabse best university hai...\"",
+      "evidenceGrade": "D (Sandler up-front contract, practitioner)",
+      "improve": "Ask for time and say the three things you'll cover before the first question."
+    },
+    {
+      "id": "A.discovery", "axis": "A", "family": "counselling", "weight": 15,
+      "name": "Discovery",
+      "definition": "Finds out why now, the goal, current job or education, schedule constraints, eligibility, budget and who else decides, before recommending.",
+      "appliesTo": ["full_counselling", "meeting"],
+      "anchors": {
+        "0": "Recommends a programme without asking anything about the learner's goal or situation.",
+        "1": "One generic question ('kya chahiye aapko?') then pitches.",
+        "2": "Covers 2-3 of goal, why now, job/schedule, eligibility, budget, decision maker.",
+        "3": "Covers 4-5 of them, with follow-up questions on at least one answer.",
+        "4": "Covers 5+, digs into a constraint that changes the recommendation (e.g. 'shift rotate hoti hai' → asks how often, and adapts)."
+      },
+      "strong": "\"Promotion ke liye chahiye ya job switch ke liye? ... Shift fixed hai ya rotate hoti hai? ... Ghar pe decision aap khud loge ya kisi se baat karni hai?\"",
+      "weak": "\"Graduation ho gaya? Haan toh MBA kar lo, 2 saal ka hai.\"",
+      "evidenceGrade": "C (SPIN, Gong discovery data; vendor/practitioner)",
+      "improve": "Before any programme name, get goal, why now, schedule and who decides."
+    },
+    {
+      "id": "A.listening", "axis": "A", "family": "counselling", "weight": 12,
+      "name": "Listening and clarification",
+      "definition": "Restates the learner's material concerns in their terms, invites correction, and uses the correction.",
+      "appliesTo": ["full_counselling", "follow_up", "fee_clarification", "meeting"],
+      "anchors": {
+        "0": "Talks past a repeated question or concern.",
+        "1": "Acknowledges with 'haan ji, sahi hai' but doesn't restate or use it.",
+        "2": "Restates a concern once, doesn't check it.",
+        "3": "Restates and checks ('matlab aapko ye dar hai ki ...? sahi samjha?'), learner confirms.",
+        "4": "Restates, learner corrects, counsellor visibly adapts the advice to the correction."
+      },
+      "strong": "\"Toh fees nahi, exam dates ka clash main concern hai, sahi samjha?\"",
+      "weak": "Learner asks about exams twice; counsellor talks about recorded lectures both times.",
+      "evidenceGrade": "B (MI reflections; MITI coding)",
+      "improve": "After any concern, say it back in one line and ask 'sahi samjha?'."
+    },
+    {
+      "id": "A.fit_value", "axis": "A", "family": "counselling", "weight": 14,
+      "name": "Programme fit and value",
+      "definition": "Recommendation matches the learner's stated goal, eligibility, schedule and budget; explains value in terms of their goal, including a real trade-off.",
+      "appliesTo": ["full_counselling", "meeting"],
+      "anchors": {
+        "0": "Recommends something that contradicts a stated constraint (e.g. budget, eligibility).",
+        "1": "Catalogue dump or a single pick with no reason.",
+        "2": "Pick with a generic reason ('best university hai').",
+        "3": "Pick linked to the learner's stated goal or constraint.",
+        "4": "Two real options compared against the learner's own priorities, with an honest trade-off, and the learner engages with the comparison."
+      },
+      "strong": "\"Aapko promotion ke liye UGC-approved PG chahiye aur Sunday hi free hai. Option 1 mein exams online proctored hain, Option 2 mein centre pe jaana padta hai. Aapke shift ke hisaab se 1 better baithta hai, par fees 15 hazaar zyada hai.\"",
+      "weak": "\"Ye sabse top university hai, isme hi le lo.\"",
+      "evidenceGrade": "C (Challenger tailoring; practitioner)",
+      "improve": "Tie every recommendation to one thing the learner said, and name one trade-off."
+    },
+    {
+      "id": "A.clarity_accuracy", "axis": "A", "family": "counselling", "weight": 12,
+      "name": "Clarity and accuracy",
+      "definition": "Explains terms simply (UGC-DEB, exam mode, LMS, semesters), gives consistent numbers, labels what must be checked rather than guessing.",
+      "appliesTo": ["full_counselling", "follow_up", "fee_clarification", "meeting", "document_or_admin"],
+      "anchors": {
+        "0": "Conflicting numbers in the same call, or a confident claim later contradicted in the call.",
+        "1": "Jargon unexplained; vague answers to factual questions.",
+        "2": "Mostly clear, one confusing or unqualified claim.",
+        "3": "Clear and consistent; uncertain items labelled ('ye main confirm karke batata hoon').",
+        "4": "Clear, consistent, checks understanding ('ek baar aap bata do kitna total aaya?') and the learner gets it right."
+      },
+      "strong": "\"Total 1,20,000 hai, 4 semester mein 30-30 hazaar. Exam fee alag nahi hai. Exam dates main university se confirm karke aaj bhejta hoon.\"",
+      "weak": "\"Fees around 1 lakh hai, EMI bhi hai, sab ho jayega.\"",
+      "evidenceGrade": "B (persuasion knowledge, accuracy builds trust; plus CCPA drip pricing)",
+      "improve": "Say the total once, clearly, and label anything you're not sure of."
+    },
+    {
+      "id": "A.objection_handling", "axis": "A", "family": "counselling", "weight": 12,
+      "name": "Objection handling",
+      "definition": "Finds the real objection behind the stated one, responds with substance, checks whether it's resolved.",
+      "appliesTo": ["full_counselling", "follow_up", "fee_clarification", "meeting"],
+      "anchors": {
+        "0": "Dismisses or argues with the objection, or offers a discount before understanding it.",
+        "1": "Generic reassurance ('tension mat lo, sab log karte hain').",
+        "2": "Answers the stated objection without exploring what's behind it.",
+        "3": "Asks what's behind it, answers that, checks.",
+        "4": "Finds the real objection, answers with specific evidence, learner says it's resolved or moves on to a next step."
+      },
+      "strong": "\"Mehenga lag raha hai, samajh sakta hoon. Kis se compare kar rahe ho? ... Achha, toh monthly mein dikkat hai ya total mein?\"",
+      "weak": "\"Nahi sir, mehenga nahi hai, market mein sabse sasta yahi hai.\"",
+      "evidenceGrade": "C (SPIN: objections mostly seller-created; Gong objection data, vendor)",
+      "improve": "Ask one question about the objection before answering it."
+    },
+    {
+      "id": "A.questions_answered", "axis": "A", "family": "counselling", "weight": 9,
+      "name": "Questions answered",
+      "definition": "Every substantive learner question gets a relevant answer or an honest deferral with a time.",
+      "appliesTo": ["full_counselling", "follow_up", "fee_clarification", "meeting", "document_or_admin"],
+      "anchors": {
+        "0": "A question asked twice or more is never addressed.",
+        "1": "Several questions answered with something adjacent (classes instead of exams).",
+        "2": "Most answered; one material question left open without acknowledgement.",
+        "3": "All answered or deferred with a stated time.",
+        "4": "All answered, and the counsellor checks the answer landed ('isse clear hua?')."
+      },
+      "strong": "\"Exam ka abhi exact date nahi bata sakta, par shaam 6 baje tak university se confirm karke WhatsApp karta hoon.\"",
+      "weak": "Learner: \"Exam ka kya?\" Counsellor: \"Ek baar payment options dekh lete hain.\"",
+      "evidenceGrade": "C (design inference; repeated questions signal unmet need)",
+      "improve": "When a learner asks twice, stop and answer that before anything else."
+    },
+    {
+      "id": "A.next_step", "axis": "A", "family": "counselling", "weight": 12,
+      "name": "Next step",
+      "definition": "Agrees a specific next action with owner, date and time, and who else will join.",
+      "appliesTo": ["full_counselling", "follow_up", "fee_clarification", "meeting"],
+      "anchors": {
+        "0": "No next step at all, or a vague 'dekhte hain' accepted as a plan.",
+        "1": "Next step with no time ('call karta hoon').",
+        "2": "Action and day, no time or owner unclear.",
+        "3": "Action, day, time, owner; learner agrees.",
+        "4": "All of 3, includes the decision maker where relevant, and the learner restates it."
+      },
+      "strong": "\"Toh Sunday ko aap wife se baat karoge, Monday 7 baje main call karunga aur aap dono ke saath 10 minute final kar lenge. Theek?\" \"Haan, Monday 7 baje.\"",
+      "weak": "\"Theek hai, aap soch ke batana.\"",
+      "evidenceGrade": "A for the mechanism (implementation intentions), C for sales use",
+      "improve": "End every call with a day, a time and who's doing what."
+    },
+    {
+      "id": "A.closing_recap", "axis": "A", "family": "counselling", "weight": 8,
+      "name": "Closing recap",
+      "definition": "Summarises what's settled and what's still to check, and confirms the learner agrees.",
+      "appliesTo": ["full_counselling", "follow_up", "meeting"],
+      "anchors": {
+        "0": "Ends with a disagreement or open concern unacknowledged.",
+        "1": "Ends abruptly or with a generic goodbye.",
+        "2": "Partial recap.",
+        "3": "Recaps settled and open items.",
+        "4": "Recaps, learner confirms ('haan bilkul') or corrects and the recap is fixed."
+      },
+      "strong": "\"Toh fees clear hai, exam dates main confirm karunga, aur Monday 7 baje baat karte hain. Kuch miss kiya?\"",
+      "weak": "\"Ok sir, thank you, bye.\"",
+      "evidenceGrade": "D (practitioner; MI summaries)",
+      "improve": "Close with one sentence of settled, one of open, and a check."
+    },
+    {
+      "id": "B.tentative_label", "axis": "B", "family": "read", "weight": 10,
+      "name": "Tentative label loop",
+      "definition": "Offers a tentative read of the learner's motive or fear ('lagta hai...', 'shayad aapko dar hai ki...') and the learner confirms with new information or corrects it, and the counsellor adjusts.",
+      "appliesTo": ["full_counselling", "follow_up", "meeting"],
+      "anchors": {
+        "0": "States the learner's feelings as fact and keeps going after being corrected.",
+        "1": "Labels something generic that fits anyone ('aap career ko leke serious ho').",
+        "2": "Specific label, but no visible learner response.",
+        "3": "Specific label; learner confirms with new information.",
+        "4": "Specific label; learner corrects or deepens it; counsellor adapts the plan to the corrected read."
+      },
+      "strong": "\"Lagta hai aapko dar hai ki online degree company mein count nahi hogi?\" \"Nahi sir, wo accept karte hain. Mujhe time ka dar hai, shift rotate hoti hai.\"",
+      "weak": "\"Main samajh gaya aap kaise insaan ho.\"",
+      "evidenceGrade": "D for the package (Voss); B for the risk (Barnum/Forer); credit requires learner confirmation",
+      "improve": "Make one guess about their fear, as a question, and listen to the correction."
+    },
+    {
+      "id": "B.hesitation_check", "axis": "B", "family": "read", "weight": 8,
+      "name": "Hesitation check",
+      "definition": "After a filler, pause or weak 'haan' at a fee, payment or decision point, checks neutrally what's behind it instead of pushing on.",
+      "appliesTo": ["full_counselling", "follow_up", "fee_clarification", "meeting"],
+      "anchors": {
+        "0": "Pushes the close straight over a clear hesitation.",
+        "1": "Ignores the hesitation and changes topic.",
+        "2": "Notices but asks a closed question ('sab theek hai na?').",
+        "3": "Asks an open, neutral question about the hesitation; learner names a doubt.",
+        "4": "Learner names the real doubt and the counsellor addresses it before returning to the decision."
+      },
+      "strong": "\"Aapne thoda ruk ke haan bola. Fees ko leke kuch doubt hai, ya ghar pe baat karni hai?\"",
+      "weak": "Learner: \"Umm... haan dekhte hain.\" Counsellor: \"Toh aaj registration kar dete hain?\"",
+      "evidenceGrade": "B for voice cues of uncertainty; D as a sales skill",
+      "improve": "When they hesitate at a number or a yes, ask about the hesitation."
+    },
+    {
+      "id": "B.driver_named", "axis": "B", "family": "read", "weight": 8,
+      "name": "Real driver named",
+      "definition": "Names the learner's top driver in their terms and ties the recommendation to it; the learner confirms.",
+      "appliesTo": ["full_counselling", "follow_up", "meeting"],
+      "anchors": {
+        "0": "Ties the pitch to a driver the learner explicitly rejected.",
+        "1": "Assumes a generic driver ('sab salary ke liye karte hain').",
+        "2": "Names a driver the learner mentioned, without tying the recommendation to it.",
+        "3": "Names their driver and ties the recommendation to it.",
+        "4": "Names it, ties it, and the learner confirms in their words ('haan, wahi chahiye')."
+      },
+      "strong": "\"Aapke liye govt job eligibility sabse important hai, isliye main pehle wahi programme dikha raha hoon jo UGC-approved hai.\" \"Haan, wahi chahiye.\"",
+      "weak": "\"Isse aapki salary double ho jayegi.\" (learner never mentioned salary)",
+      "evidenceGrade": "B (long-run Machiavellian strategic patience; Satornino 2022); D as a move",
+      "improve": "Say back their 'why' before you recommend anything."
+    },
+    {
+      "id": "B.decision_maker", "axis": "B", "family": "read", "weight": 9,
+      "name": "Decision maker mapped",
+      "definition": "Finds out who else decides (parent, spouse, employer) and plans for them, ideally a joint call.",
+      "appliesTo": ["full_counselling", "follow_up", "meeting"],
+      "anchors": {
+        "0": "Learner mentions someone else deciding; counsellor ignores it and pushes for a yes.",
+        "1": "Never asks, though the learner's situation suggests others decide.",
+        "2": "Asks, but doesn't plan for that person.",
+        "3": "Asks and plans for them (what they'll ask, what to share).",
+        "4": "Schedules a call or meeting that includes the decision maker, and the learner agrees."
+      },
+      "strong": "\"Ghar pe ye decision kaise hota hai? ... Toh papa ko kya concern hoga, fees ya validity? ... Kal 8 baje papa ke saath 10 minute baat kar lein?\"",
+      "weak": "Learner: \"Ghar pe poochna padega.\" Counsellor: \"Arey aap khud decide kar lo, aap bade ho.\"",
+      "evidenceGrade": "D (practitioner); consistent with MI and SPIN",
+      "improve": "Ask 'ghar pe ye decision kaise hota hai?' on every first call."
+    },
+    {
+      "id": "B.frame_held", "axis": "B", "family": "steer", "weight": 8,
+      "name": "Frame held",
+      "definition": "Keeps control of what the conversation is about: sets the agenda, and after drift brings it back to the decision without dismissing the learner.",
+      "appliesTo": ["full_counselling", "follow_up", "meeting"],
+      "anchors": {
+        "0": "Loses the call: the learner's tangent or another provider's pitch sets the agenda and it never returns.",
+        "1": "Follows every tangent; no visible structure.",
+        "2": "Some structure; one long drift not recovered.",
+        "3": "Agenda visible; drift recovered politely.",
+        "4": "Agenda visible, drift recovered by linking the tangent back to the learner's own goal, and the learner follows."
+      },
+      "strong": "\"Ye placement wala point important hai, uspe aate hain. Pehle ek cheez lock kar lein, aapke shift ke saath exams fit honge ya nahi, kyunki wahi decide karega.\"",
+      "weak": "15 minutes on another university's ads with no return to the learner's need.",
+      "evidenceGrade": "D (frame control has no peer-reviewed base); robust core: decide what the call is about",
+      "improve": "When the call drifts, link the tangent to their goal and bring it back."
+    },
+    {
+      "id": "B.need_before_pitch", "axis": "B", "family": "steer", "weight": 7,
+      "name": "Need before pitch",
+      "definition": "No programme pitch, feature list or fee until the learner has stated a need or goal.",
+      "appliesTo": ["full_counselling", "meeting"],
+      "anchors": {
+        "0": "Pitches in the first minute before any learner need, and objections follow the pitch.",
+        "1": "Pitches before a need, without objections following.",
+        "2": "Pitches after a vague need.",
+        "3": "Pitches after a clear stated need.",
+        "4": "Pitches after a clear need, restated by the counsellor and confirmed by the learner."
+      },
+      "strong": "Learner states promotion goal and Sunday-only schedule; counsellor restates; only then mentions two programmes.",
+      "weak": "\"Hello sir, Amity ka MBA hai, 1.5 lakh, EMI available hai...\" in the first 30 seconds.",
+      "evidenceGrade": "C (SPIN: premature pitching creates objections; practitioner)",
+      "improve": "Don't say a university name until they've told you why they want the degree."
+    },
+    {
+      "id": "B.implication", "axis": "B", "family": "steer", "weight": 6,
+      "name": "Implication question",
+      "definition": "Asks about the consequence of a problem the learner named, so they voice the cost of waiting themselves.",
+      "appliesTo": ["full_counselling", "follow_up", "meeting"],
+      "anchors": {
+        "0": "Tells the learner the cost of waiting in fear terms ('peeche reh jaoge') instead of asking.",
+        "1": "No implication question though a problem was stated.",
+        "2": "Implication question about a problem the learner didn't name.",
+        "3": "Implication question about their stated problem; learner answers.",
+        "4": "Learner voices a concrete cost in their own words ('2 saal aur gaye toh promotion cycle miss ho jayegi')."
+      },
+      "strong": "\"Agar ye degree agle saal tak nahi hui, toh promotion pe kya farak padega?\" \"Next cycle 2 saal baad hai, wo bhi miss ho jayega.\"",
+      "weak": "\"Abhi nahi kiya toh zindagi bhar pachtaoge.\"",
+      "evidenceGrade": "C (SPIN; multipliers unverified); consistent with MI (learner voices reasons)",
+      "improve": "Ask what happens if their problem stays as it is, and let them answer."
+    },
+    {
+      "id": "B.true_anchor", "axis": "B", "family": "steer", "weight": 7,
+      "name": "True anchor before price",
+      "definition": "States a true, relevant reference point before this programme's fee, and states the total fee whenever EMI or per-semester amounts come up.",
+      "appliesTo": ["full_counselling", "fee_clarification", "meeting"],
+      "anchors": {
+        "0": "Fake or irrelevant anchor (invented 'original price', full-time IIM fee), or EMI with no total.",
+        "1": "Fee stated cold with no reference.",
+        "2": "Reference given after the fee.",
+        "3": "True reference before the fee; total stated.",
+        "4": "True reference before the fee tied to the learner's situation, total stated, and the learner compares against the reference."
+      },
+      "strong": "\"Regular MBA ke liye job chhodni padti aur 6-10 lakh lagte. Is programme ki total fee 1,20,000 hai, 30 hazaar per semester.\" \"Achha, job ke saath ho jayega toh theek hai.\"",
+      "weak": "\"Sirf 4,999 per month!\" (total never said)",
+      "evidenceGrade": "B+ (anchoring, replicated); partitioned pricing B; hidden total = CCPA drip pricing",
+      "improve": "Give one true comparison before the fee, and always say the total."
+    },
+    {
+      "id": "B.acknowledge_ask_reframe", "axis": "B", "family": "steer", "weight": 7,
+      "name": "Acknowledge, ask, reframe",
+      "definition": "On resistance: acknowledges, asks a question, then reframes using the learner's own words. No more than two counter-arguments in a row.",
+      "appliesTo": ["full_counselling", "follow_up", "fee_clarification", "meeting"],
+      "anchors": {
+        "0": "Direct contradiction ('aap galat soch rahe ho') or 3+ counter-arguments in a row.",
+        "1": "Counter-argues without acknowledging.",
+        "2": "Acknowledges, then counter-argues without asking.",
+        "3": "Acknowledges, asks, reframes.",
+        "4": "Acknowledges, asks, reframes in the learner's own words, and the objection softens (learner moves on, asks a next-step question)."
+      },
+      "strong": "\"Sahi sawaal hai, aapko kisne bataya ki online degree ki value nahi? ... Achha, cousin ne. Unka case private job ka tha? Aapke case mein promotion ke liye UGC-approved hona matter karta hai, naam nahi.\"",
+      "weak": "\"Nahi nahi, aisa nahi hai, ye galat information hai.\"",
+      "evidenceGrade": "A-adjacent (MI: confronting predicts sustain talk; reactance); D as a named technique",
+      "improve": "Start every pushback answer with 'sahi point' and a question."
+    },
+    {
+      "id": "B.learner_voiced_plan", "axis": "B", "family": "commit", "weight": 12,
+      "name": "Learner-voiced plan",
+      "definition": "The call ends with a time + action + channel plan, said by the learner in the first person.",
+      "appliesTo": ["full_counselling", "follow_up", "fee_clarification", "meeting"],
+      "anchors": {
+        "0": "Ends on 'soch ke batata hoon' with no plan, or the counsellor declares a plan the learner never agreed to.",
+        "1": "Counsellor proposes a vague plan; learner says 'haan ji'.",
+        "2": "Counsellor proposes a specific plan; learner agrees with 'haan'.",
+        "3": "Learner states part of the plan themselves.",
+        "4": "Learner restates the full plan in the first person (when, what, how)."
+      },
+      "strong": "\"Aap ek baar bata do, kal exactly kya karoge?\" \"Kal shaam 7 baje papa se baat karke 8 baje aapko WhatsApp pe yes ya no bhejunga.\"",
+      "weak": "\"Theek hai sir, dekhte hain.\"",
+      "evidenceGrade": "A (implementation intentions, 94 studies, d = .65); B for salesperson-prompted use",
+      "improve": "Ask them to say the plan back: 'aap bata do, kal kya karoge?'"
+    },
+    {
+      "id": "B.change_talk_shift", "axis": "B", "family": "commit", "weight": 10,
+      "name": "Change-talk shift",
+      "definition": "Through questions and reflections (not lectures), the learner's own change talk grows across the call and commitment strength is highest near the end.",
+      "appliesTo": ["full_counselling", "follow_up", "meeting"],
+      "anchors": {
+        "0": "Counsellor lectures or confronts and learner sustain talk grows through the call.",
+        "1": "Little learner change talk; counsellor does the arguing.",
+        "2": "Some change talk, flat across the call.",
+        "3": "Change-talk share rises from the first to the last third.",
+        "4": "Rises, and the last fifth has strong commitment or activation language (strength 3)."
+      },
+      "strong": "Early: \"Time nahi milta.\" Late: \"Sunday ko 3 ghante nikal sakta hoon, promotion ke liye zaroori hai, kar lunga.\"",
+      "weak": "Counsellor lists ten benefits; learner: \"hmm... haan ji... dekhte hain.\"",
+      "evidenceGrade": "A for the language-behaviour link (Amrhein 2003, Magill 2018); B for sales; aggregate per call only",
+      "improve": "Ask why it matters to them and let them argue for it."
+    },
+    {
+      "id": "B.advance", "axis": "B", "family": "commit", "weight": 8,
+      "name": "Advance vs continuation",
+      "definition": "The call produces a learner-owned step that moves the decision forward, not just 'details bhej do'.",
+      "appliesTo": ["full_counselling", "follow_up", "fee_clarification", "meeting"],
+      "anchors": {
+        "0": "Ends with nothing agreed, or the learner disengages.",
+        "1": "Continuation only ('details bhej do', 'soch ke batata hoon').",
+        "2": "Counsellor-owned step only (I'll send, I'll call).",
+        "3": "Learner-owned step with a day.",
+        "4": "Learner-owned step with day and time that moves the decision (documents, joint call with decision maker, application started)."
+      },
+      "strong": "\"Aaj raat marksheet aur ID WhatsApp kar dunga, kal 11 baje eligibility confirm kar lena.\"",
+      "weak": "\"Brochure bhej do, dekh lunga.\"",
+      "evidenceGrade": "C (SPIN advance/continuation), consistent with A (implementation intentions)",
+      "improve": "Ask for one thing they'll do, with a time, before the call ends."
+    }
+  ]
+}
