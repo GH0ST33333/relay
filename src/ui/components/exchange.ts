@@ -39,7 +39,7 @@ export async function exchangePanel(app: App, v: CallView, stage: ExchangeStage)
         h("p", { class: "hint" }, "Check that all of it arrived. It should end with ", h("code", null, ending(packet.text ?? "")), "."),
         audio && h("details", null, h("summary", null, "If the end is missing"), h("div", { class: "stack" }, h("p", null, "Gemini's box may be too small for it. Save the message as a text file and attach that, together with the recording. It holds Relay's instructions, not the call."),
           h("div", { class: "actions" }, button("Save as a file", () => void copy(app, v, packet, true)))))),
-      h("li", null, h("p", null, h("label", { for: "answer" }, h("strong", null, "Paste Gemini's answer here"))), pasteBox(app, v, packet))),
+      h("li", null, pasteBox(app, v, packet, "Paste Gemini's answer here"))),
     result && result.kind !== "accepted" && resultPanel(app, v, packet, result))
 }
 
@@ -92,7 +92,7 @@ async function copy(app: App, v: CallView, packet: Packet, asFile = false) {
   }, asFile ? "Saved to your downloads. A one-line message is copied: paste that in Gemini and attach both files." : "Copied.")
 }
 
-function pasteBox(app: App, v: CallView, packet: Packet): HTMLElement {
+function pasteBox(app: App, v: CallView, packet: Packet, label: string): HTMLElement {
   const key = `paste:${v.call.id}`
   const box = h("textarea", { id: "answer", rows: 5, spellcheck: "false", value: String(app.view.get(key) ?? ""), on: { input: () => app.view.set(key, box.value) } })
   const check = () => app.act(async () => {
@@ -104,7 +104,7 @@ function pasteBox(app: App, v: CallView, packet: Packet): HTMLElement {
     if (result.value.kind === "accepted") app.view.delete(`stage:${v.call.id}`)
   }).then(() => showResult(lastResult(app, v.call.id)))
   const own = app.demo ? sampleFor(v.call.source.fileName) : null
-  return h("div", { class: "stack" }, box, h("div", { class: "actions" }, button("Check answer", () => void check(), "main"),
+  return h("div", { class: "stack" }, h("label", { for: "answer" }, h("strong", null, label)), box, h("div", { class: "actions" }, button("Check answer", () => void check(), "main"),
     own && button("Use the sample answer", () => { app.view.set(key, demoAnswer(packet, own)); box.value = demoAnswer(packet, own) })))
 }
 
@@ -125,7 +125,7 @@ export function resultPanel(app: App, v: CallView, packet: Packet | null, result
   return h("div", { class: `result result--${n ? "warn" : "good"}`, role: "status" },
     h("div", { class: "heading" }, h("h3", null, n ? `Accepted with ${plural(n, "fix", "fixes")}` : "Accepted"), button("Dismiss", () => { setResult(app, v.call.id, undefined); void app.render() }, "quiet")),
     n > 0 && h("details", null, h("summary", null, "What was changed or thrown out"), reportLists(report)),
-    result.repair && h("div", { class: "stack" }, h("p", null, "Gemini can try again on what was thrown out. This is optional: everything else is already saved."), copyNote("Copy repair message", result.repair, "repair_copied"), v.packet && pasteBox(app, v, v.packet)),
+    result.repair && h("div", { class: "stack" }, h("p", null, "Gemini can try again on what was thrown out. This is optional: everything else is already saved."), copyNote("Copy repair message", result.repair, "repair_copied"), v.packet && pasteBox(app, v, v.packet, "Paste the repaired part here")),
     h("p", { class: "hint" }, "Delete this chat in Gemini if you don't want it in your Gemini history."))
 }
 

@@ -22,7 +22,11 @@ export class App {
   /** What's open, selected or half-typed on the current pages. Gone as soon as the vault locks. */
   readonly view = new Map<string, unknown>()
   private turn = 0
+  /** The address the page on screen was drawn for. */
+  private shown = ""
   private busy = false
+  /** Resolves when nothing I clicked is still being saved. */
+  private settled: Promise<unknown> = Promise.resolve()
   private readonly toasts = h("div", { class: "toasts", role: "status", "aria-live": "polite" })
   private readonly page = h("div", { class: "page" })
 
@@ -57,13 +61,16 @@ export class App {
   }
 
   private wasOpen = false
+  private wasDemo = false
   private async onVaultState() {
     const open = this.vault.state.status === "open"
     if (!open && this.wasOpen) this.forget()
     if (open && !this.wasOpen) {
       this.wasOpen = true
       if (this.writable) await this.afterUnlock()
-      if (parseRoute(location.hash).page === "calls" && location.hash !== "#/calls") history.replaceState(null, "", "#/calls")
+      // Unlocking returns me to the page I was on. The demo and the vault never share one.
+      if (this.demo || this.wasDemo || parseRoute(location.hash).page === "calls") history.replaceState(null, "", "#/calls")
+      this.wasDemo = this.demo
     }
     await this.render()
   }
@@ -78,6 +85,7 @@ export class App {
     for (const dialog of document.querySelectorAll("dialog")) dialog.remove()
     this.page.replaceChildren()
     this.toasts.replaceChildren()
+    this.shown = ""
     document.title = "Relay"
   }
 
@@ -101,9 +109,17 @@ export class App {
     if (!result.ok) this.toast(result.message, "bad")
   }
 
-  /** Runs something I clicked. One at a time, with failures said out loud and the page redrawn afterwards. */
+  /** Runs something I clicked, one at a time. If it fails, it says so and leaves the page as it was, with what I typed. */
   async act(work: () => Promise<{ ok: boolean; message?: string } | void>, done?: string): Promise<boolean> {
     if (this.busy) return false
+    const saving = this.run(work, done)
+    this.settled = saving
+    const good = await saving
+    if (good) await this.render()
+    return good
+  }
+
+  private async run(work: () => Promise<{ ok: boolean; message?: string } | void>, done?: string): Promise<boolean> {
     this.busy = true
     this.clearErrors()
     document.body.setAttribute("aria-busy", "true")
@@ -120,8 +136,13 @@ export class App {
       this.busy = false
       document.body.removeAttribute("aria-busy")
     }
-    await this.render()
     return good
+  }
+
+  /** Pressing Lock right after Save must not lose the save. */
+  private async lock() {
+    await this.settled
+    this.vault.lock("manual")
   }
 
   toast(text: string, tone: "plain" | "bad" = "plain") {
@@ -155,12 +176,14 @@ export class App {
     }
     // A newer render has started, or the vault locked while this one was reading.
     if (turn !== this.turn || this.vault.state.status !== "open") return
-    const keep = this.remember()
+    const keep = this.shown === location.hash ? this.remember() : null
+    this.shown = location.hash
     this.page.replaceChildren(this.header(route), ...this.banners(due), h("main", { id: "main" }, body))
-    this.restore(keep)
+    if (keep) this.restore(keep)
     // A link to one line: go there once, not on every redraw.
     if (route.page === "call" && route.turn) {
       history.replaceState(null, "", `#/call/${route.id}`)
+      this.shown = location.hash
       jumpTo(route.turn)
     }
   }
@@ -184,7 +207,7 @@ export class App {
       h("nav", { "aria-label": "Main" }, link("Calls", "#/calls", ["calls", "call"]), link("Learners", "#/learners", ["learners", "learner"]), link("Settings", "#/settings", ["settings"])),
       h("div", { class: "top__end" },
         !this.demo && this.writable && h("a", { class: "button button--main", href: "#/import" }, "Import a call"),
-        button(this.demo ? "Leave demo" : "Lock", () => this.vault.lock("manual"))),
+        button(this.demo ? "Leave demo" : "Lock", () => void this.lock())),
     )
   }
 
@@ -196,10 +219,23 @@ export class App {
     return list.filter((b) => b !== false)
   }
 
-  /** A redraw must not lose my place: scroll positions, the focused control and what I was typing. */
+  /** Sections I can fold, named by their heading. The "More" menu isn't one: it closes once I've picked something. */
+  private sections(): [string, HTMLDetailsElement][] {
+    const seen = new Map<string, number>()
+    return [...this.page.querySelectorAll<HTMLDetailsElement>("details:not(.menu)")].map((el) => {
+      const title = el.querySelector("summary")?.textContent ?? ""
+      seen.set(title, (seen.get(title) ?? 0) + 1)
+      return [`${title}#${seen.get(title)}`, el]
+    })
+  }
+
+  /** A redraw must not lose my place: scroll positions, open sections, the focused control and anything half-typed. */
   private remember() {
     const active = document.activeElement
     return {
+      open: new Map(this.sections().map(([key, el]) => [key, el.open])),
+      // `data-draft` holds the saved value, so a difference is something I typed and haven't saved.
+      typed: [...this.page.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("[data-draft]")].filter((el) => el.value !== el.dataset.draft).map((el) => ({ id: el.id, saved: el.dataset.draft, value: el.value })),
       scroll: [...document.querySelectorAll<HTMLElement>("[data-keep]")].map((el) => [el.dataset.keep ?? "", el.scrollTop] as const),
       focus: active instanceof HTMLElement && active.id ? active.id : null,
       caret: active instanceof HTMLTextAreaElement || (active instanceof HTMLInputElement && active.type === "text") ? active.selectionStart : null,
@@ -207,6 +243,11 @@ export class App {
     }
   }
   private restore(keep: ReturnType<App["remember"]>) {
+    for (const [key, el] of this.sections()) el.open = keep.open.get(key) ?? el.open
+    for (const { id, saved, value } of keep.typed) {
+      const el = document.getElementById(id)
+      if ((el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) && el.dataset.draft === saved) el.value = value
+    }
     for (const [key, top] of keep.scroll) {
       const el = document.querySelector<HTMLElement>(`[data-keep="${key}"]`)
       if (el) el.scrollTop = top

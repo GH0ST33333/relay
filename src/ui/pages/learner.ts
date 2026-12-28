@@ -124,9 +124,9 @@ function stall(v: LearnerView): HTMLElement | null {
 
 function details(app: App, v: LearnerView): HTMLElement {
   const l = v.learner
-  const name = h("input", { type: "text", id: "name", value: l.displayName ?? "", maxlength: 80, autocomplete: "off" })
-  const phone = h("input", { type: "text", id: "phone", inputmode: "tel", autocomplete: "off", placeholder: l.phoneLast4 ? `Saved, ends ${l.phoneLast4}` : "10 digits" })
-  const notes = h("textarea", { id: "notes", rows: 3, value: l.notes })
+  const name = h("input", { type: "text", id: "name", value: l.displayName ?? "", "data-draft": l.displayName ?? "", maxlength: 80, autocomplete: "off" })
+  const phone = h("input", { type: "text", id: "phone", "data-draft": "", inputmode: "tel", autocomplete: "off", placeholder: l.phoneLast4 ? `Saved, ends ${l.phoneLast4}` : "10 digits" })
+  const notes = h("textarea", { id: "notes", rows: 3, value: l.notes, "data-draft": l.notes })
   const hide = h("input", { type: "text", id: "hide", autocomplete: "off", maxlength: 80 })
   const c = l.contactState
   const until = h("input", { type: "date", id: "until", value: c.resumeAt?.slice(0, 10) ?? "" })
@@ -136,10 +136,10 @@ function details(app: App, v: LearnerView): HTMLElement {
     const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(until.value)
     return m ? toIstIso(fromIst(Number(m[1]), Number(m[2]), Number(m[3]))) : null
   }
-  return h("details", { class: "block", open: app.view.get("learner-details") === true, on: { toggle: (e) => app.view.set("learner-details", (e.target as HTMLDetailsElement).open) } }, h("summary", null, "Details, privacy and contact"),
+  return h("details", { class: "block" }, h("summary", null, "Details, privacy and contact"),
     h("div", { class: "columns" },
       h("div", { class: "stack" }, field("Name", name, "Encrypted. Hidden from any text sent to Gemini."), field("Phone number", phone, "Used only to recognise recordings. Relay keeps a one-way code and the last 4 digits, not the number."), field("Your notes", notes),
-        h("div", { class: "actions" }, button("Save", () => void app.act(async () => { if (phone.value.trim()) { const p = await setPhone(app.ctx, l.id, phone.value); if (!p.ok) return p } return updateLearner(app.ctx, l.id, { displayName: name.value.trim() || null, notes: notes.value }) }, "Saved."), "main"))),
+        h("div", { class: "actions" }, button("Save", () => void app.act(async () => { if (phone.value.trim()) { const p = await setPhone(app.ctx, l.id, phone.value); if (!p.ok) return p; phone.value = "" } return updateLearner(app.ctx, l.id, { displayName: name.value.trim() || null, notes: notes.value }) }, "Saved."), "main"))),
       h("div", { class: "stack" }, field("Contact", select<ContactStateKind>("contact", (Object.entries(CONTACT) as [ContactStateKind, string][]), c.state, (s) => void setState(s))),
         c.state === "pause" && h("div", { class: "row" }, field("Try again on", until), button("Set date", () => void app.act(async () => { const resumeAt = date(); return resumeAt ? setContactState(app.ctx, l.id, { ...c, resumeAt }) : { ok: false, message: "Choose a date first." } }))),
         c.state === "channel_only" && h("div", { class: "row" }, field("Channel", channel), button("Save channel", () => void setState("channel_only"))),

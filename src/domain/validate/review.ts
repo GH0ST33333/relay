@@ -9,12 +9,12 @@ import type {
 } from "../types"
 import { isInstructionLike, isQuestion, possiblyUnanswered, runDetectors } from "../detect/detectors"
 import { isPoliteness } from "../detect/lexicon"
-import { has, pattern } from "../detect/match"
+import { firstHit, has, pattern } from "../detect/match"
 import { mainTopic, mentionsTopic, type Topic, TOPIC_LABEL } from "../detect/topics"
 import { resolveDue, TIME_WORDS } from "../detect/when"
 import { derivedId } from "../ids"
 import { checkClaims, factsSaid, type SaidFacts } from "./claims"
-import { quoteInText } from "./quotes"
+import { normaliseQuote, quoteInText } from "./quotes"
 import { Relations } from "./relations"
 import { inQuotes, Reporter } from "./report"
 import { unsafeSuggestion } from "./suggestions"
@@ -400,11 +400,9 @@ function checkPromises(source: ReviewSource, rel: Relations, report: Reporter, c
       report.fix(path, "request_not_promise", `${inQuotes(p.action)} was asked for at ${basis.turnId}, but ${p.owner === "counsellor" ? "you never" : "they never"} clearly agreed. Marked unclear.`)
     }
     const line = rel.turn(basis.turnId)?.text ?? ""
-    let dueWords = p.dueWords?.trim() || null
-    if (dueWords && !evidence.some((e) => quoteInText(dueWords ?? "", rel.turn(e.turnId)?.text ?? ""))) {
-      report.fix(path, "due_words_not_said", `${inQuotes(dueWords)} wasn't said with this promise, so no due time is shown.`)
-      dueWords = null
-    }
+    const given = p.dueWords?.trim() || null
+    const dueWords = given && evidence.map((e) => asSaid(given, rel.turn(e.turnId)?.text ?? "")).find((words) => words !== null)
+    if (given && !dueWords) report.fix(path, "due_words_not_said", `${inQuotes(given)} wasn't said with this promise, so no due time is shown.`)
     let agreement = own || p.agreement === "declined" ? p.agreement : "unclear"
     if (own && agreement === "agreed" && !evidence.some((e) => e.role !== p.owner)) {
       const next = rel.turns[rel.at(own.turnId) + 1]
@@ -413,8 +411,34 @@ function checkPromises(source: ReviewSource, rel: Relations, report: Reporter, c
         report.fix(path, "agreement_not_shown", `Nobody is quoted agreeing to ${inQuotes(p.action)}. Marked proposed.`)
       }
     }
-    return [{ owner: p.owner, action: p.action, dueWords, dueAt: resolveDue(dueWords, line, callStartedAt), agreement, evidence }]
+    return [{ owner: p.owner, action: p.action, dueWords: dueWords ?? null, dueAt: resolveDue(dueWords ?? null, line, callStartedAt), agreement, evidence }]
   })
+}
+
+/**
+ * The words for when, as they were said. "Kal HR se poochunga, phir shaam 6 baje" often comes back as "kal shaam 6 baje".
+ * That's fine if every word is there, in order, and nothing in between names another time. The gap is shown as "…".
+ */
+export function asSaid(dueWords: string, line: string): string | null {
+  if (quoteInText(dueWords, line)) return dueWords
+  const wanted = normaliseQuote(dueWords).split(" ")
+  const said = [...line.matchAll(/\S+/g)].map((m) => ({ start: m.index, end: m.index + m[0].length, word: normaliseQuote(m[0]) }))
+  const text = (from: number, to: number) => line.slice(said[from]?.start, said[to]?.end).replace(/[.,!?;:]+$/, "")
+  const from = (start: number): string | null => {
+    const runs: { from: number; to: number }[] = []
+    let at = start
+    for (const word of wanted) {
+      const i = said.findIndex((s, n) => n >= at && s.word === word)
+      if (i < 0) return null
+      const last = runs.at(-1)
+      if (last && i === last.to + 1) last.to = i
+      else runs.push({ from: i, to: i })
+      at = i + 1
+    }
+    const gaps = runs.slice(1).map((run, i) => text((runs[i]?.to ?? 0) + 1, run.from - 1))
+    return gaps.length <= 2 && !gaps.some((gap) => firstHit(TIME_WORDS, gap)) ? runs.map((r) => text(r.from, r.to)).join(" … ") : null
+  }
+  return said.map((s, i) => (s.word === wanted[0] ? from(i) : null)).find((found) => found !== null) ?? null
 }
 
 // ---------------------------------------------------------------- Coaching

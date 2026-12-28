@@ -1,0 +1,1100 @@
+{
+ "label": "SAMPLE",
+ "about": "Fictional. A call that isn't one of the fixtures, written by hand in the shape Gemini answers in. It carries the slips a real answer might: text around the JSON, one invented quote, one quote pinned to the wrong turn, one amount nobody said, and one due time that isn't word for word.",
+ "startedAt": "2026-12-22T13:05",
+ "durationSec": 288,
+ "transcript": {
+  "language": "hinglish",
+  "durationHeard": "04:47",
+  "limitations": [],
+  "turns": [
+   {
+    "g": "g1",
+    "speaker": "COUNSELLOR",
+    "otherLabel": null,
+    "speakerConfidence": "high",
+    "start": "00:01",
+    "end": "00:12",
+    "text": "Hello, main Kshitij bol raha hoon College Vidya se. Aapne online MCA ke liye form bhara tha, abhi baat kar sakte hain?",
+    "gloss": null
+   },
+   {
+    "g": "g2",
+    "speaker": "LEARNER",
+    "otherLabel": null,
+    "speakerConfidence": "high",
+    "start": "00:13",
+    "end": "00:17",
+    "text": "Haan bhaiya, boliye. Lunch break chal raha hai.",
+    "gloss": null
+   },
+   {
+    "g": "g3",
+    "speaker": "COUNSELLOR",
+    "otherLabel": null,
+    "speakerConfidence": "high",
+    "start": "00:18",
+    "end": "00:27",
+    "text": "Theek hai, das minute mein khatam karta hoon. MCA kyun karna chahte ho aap?",
+    "gloss": null
+   },
+   {
+    "g": "g4",
+    "speaker": "LEARNER",
+    "otherLabel": null,
+    "speakerConfidence": "high",
+    "start": "00:28",
+    "end": "00:44",
+    "text": "Main support mein hoon, do saal se tickets hi close kar raha hoon. Developer banna hai mujhe, par har company CS degree maangti hai.",
+    "gloss": null
+   },
+   {
+    "g": "g5",
+    "speaker": "COUNSELLOR",
+    "otherLabel": null,
+    "speakerConfidence": "high",
+    "start": "00:45",
+    "end": "00:58",
+    "text": "Samajh gaya. Toh degree isliye chahiye ki resume shortlist ho jaye. Aapka graduation kis mein hai?",
+    "gloss": null
+   },
+   {
+    "g": "g6",
+    "speaker": "LEARNER",
+    "otherLabel": null,
+    "speakerConfidence": "high",
+    "start": "00:59",
+    "end": "01:06",
+    "text": "B.Com. Twelfth mein maths tha mera.",
+    "gloss": null
+   },
+   {
+    "g": "g7",
+    "speaker": "COUNSELLOR",
+    "otherLabel": null,
+    "speakerConfidence": "high",
+    "start": "01:07",
+    "end": "01:25",
+    "text": "Maths tha toh achha hai. B.Com ke saath kuch universities bridge course maangti hain, main exact rule check karke bataunga, abhi guess nahi karunga.",
+    "gloss": null
+   },
+   {
+    "g": "g8",
+    "speaker": "LEARNER",
+    "otherLabel": null,
+    "speakerConfidence": "high",
+    "start": "01:26",
+    "end": "01:33",
+    "text": "Achha. Aur placement milega kya iske baad?",
+    "gloss": null
+   },
+   {
+    "g": "g9",
+    "speaker": "COUNSELLOR",
+    "otherLabel": null,
+    "speakerConfidence": "high",
+    "start": "01:34",
+    "end": "01:55",
+    "text": "Placement ki guarantee koi nahi de sakta. University resume support aur job portal deti hai, selection aapki skill pe hota hai.",
+    "gloss": null
+   },
+   {
+    "g": "g10",
+    "speaker": "LEARNER",
+    "otherLabel": null,
+    "speakerConfidence": "high",
+    "start": "01:56",
+    "end": "02:02",
+    "text": "Hmm, theek hai. Fees kitni hai?",
+    "gloss": null
+   },
+   {
+    "g": "g11",
+    "speaker": "COUNSELLOR",
+    "otherLabel": null,
+    "speakerConfidence": "high",
+    "start": "02:03",
+    "end": "02:11",
+    "text": "EMI 4,400 per month se start ho jaati hai.",
+    "gloss": null
+   },
+   {
+    "g": "g12",
+    "speaker": "LEARNER",
+    "otherLabel": null,
+    "speakerConfidence": "high",
+    "start": "02:12",
+    "end": "02:16",
+    "text": "Total kitna padega?",
+    "gloss": null
+   },
+   {
+    "g": "g13",
+    "speaker": "COUNSELLOR",
+    "otherLabel": null,
+    "speakerConfidence": "high",
+    "start": "02:17",
+    "end": "02:30",
+    "text": "Total 1,05,000 hai, do saal mein. Har semester 26,250.",
+    "gloss": null
+   },
+   {
+    "g": "g14",
+    "speaker": "LEARNER",
+    "otherLabel": null,
+    "speakerConfidence": "high",
+    "start": "02:31",
+    "end": "02:40",
+    "text": "Umm... thoda zyada hai. Sochta hoon.",
+    "gloss": null
+   },
+   {
+    "g": "g15",
+    "speaker": "COUNSELLOR",
+    "otherLabel": null,
+    "speakerConfidence": "high",
+    "start": "02:41",
+    "end": "02:50",
+    "text": "Dekhiye seats limited hain, aap jaldi kar lijiye.",
+    "gloss": null
+   },
+   {
+    "g": "g16",
+    "speaker": "LEARNER",
+    "otherLabel": null,
+    "speakerConfidence": "high",
+    "start": "02:51",
+    "end": "03:02",
+    "text": "Nahi, mujhe pehle pata karna hai ki company online degree maanegi ya nahi.",
+    "gloss": null
+   },
+   {
+    "g": "g17",
+    "speaker": "COUNSELLOR",
+    "otherLabel": null,
+    "speakerConfidence": "high",
+    "start": "03:03",
+    "end": "03:18",
+    "text": "Sahi baat hai. Aapko ye doubt kisi ne bola, ya kahin padha?",
+    "gloss": null
+   },
+   {
+    "g": "g18",
+    "speaker": "LEARNER",
+    "otherLabel": null,
+    "speakerConfidence": "high",
+    "start": "03:19",
+    "end": "03:33",
+    "text": "Team lead ne bola tha online degree count nahi hoti.",
+    "gloss": null
+   },
+   {
+    "g": "g19",
+    "speaker": "COUNSELLOR",
+    "otherLabel": null,
+    "speakerConfidence": "high",
+    "start": "03:34",
+    "end": "03:55",
+    "text": "Aapke case mein HR se ye pooch lo ki UGC-entitled online degree policy mein chalti hai ya nahi. Main UGC ki list ka link bhejta hoon.",
+    "gloss": null
+   },
+   {
+    "g": "g20",
+    "speaker": "LEARNER",
+    "otherLabel": null,
+    "speakerConfidence": "high",
+    "start": "03:56",
+    "end": "04:05",
+    "text": "Haan ye theek rahega. HR se hi pooch leta hoon.",
+    "gloss": null
+   },
+   {
+    "g": "g21",
+    "speaker": "COUNSELLOR",
+    "otherLabel": null,
+    "speakerConfidence": "high",
+    "start": "04:06",
+    "end": "04:16",
+    "text": "Toh aap kab tak pooch loge, aur uske baad kya karein?",
+    "gloss": null
+   },
+   {
+    "g": "g22",
+    "speaker": "LEARNER",
+    "otherLabel": null,
+    "speakerConfidence": "high",
+    "start": "04:17",
+    "end": "04:29",
+    "text": "Kal lunch mein HR se poochunga, phir shaam 6 baje aapko WhatsApp karunga.",
+    "gloss": null
+   },
+   {
+    "g": "g23",
+    "speaker": "COUNSELLOR",
+    "otherLabel": null,
+    "speakerConfidence": "high",
+    "start": "04:30",
+    "end": "04:42",
+    "text": "Perfect. Main aaj raat 8 baje tak eligibility rule aur syllabus WhatsApp kar dunga.",
+    "gloss": null
+   },
+   {
+    "g": "g24",
+    "speaker": "LEARNER",
+    "otherLabel": null,
+    "speakerConfidence": "high",
+    "start": "04:43",
+    "end": "04:47",
+    "text": "Theek hai bhaiya, bye.",
+    "gloss": null
+   }
+  ]
+ },
+ "review": {
+  "purpose": "full_counselling",
+  "limitations": [],
+  "learnerGoal": {
+   "statement": "Move from support to a developer job",
+   "evidence": [
+    {
+     "g": "g4",
+     "quote": "Developer banna hai mujhe, par har company CS degree maangti hai."
+    }
+   ]
+  },
+  "ratings": [
+   {
+    "criterionId": "A.opening_agenda",
+    "status": "rated",
+    "rating": 2,
+    "landed": null,
+    "reason": "Said who you are and checked the time, but set no agenda.",
+    "evidence": [
+     {
+      "g": "g1",
+      "quote": "abhi baat kar sakte hain?"
+     }
+    ],
+    "responseEvidence": [],
+    "betterLine": "Pehle aapka goal, phir eligibility aur fees. Das minute mein ho jayega, theek hai?",
+    "confidence": "high"
+   },
+   {
+    "criterionId": "A.discovery",
+    "status": "rated",
+    "rating": 3,
+    "landed": null,
+    "reason": "Found the reason, the current job and the graduation. Budget and who else decides were not asked.",
+    "evidence": [
+     {
+      "g": "g3",
+      "quote": "MCA kyun karna chahte ho aap?"
+     },
+     {
+      "g": "g5",
+      "quote": "Aapka graduation kis mein hai?"
+     }
+    ],
+    "responseEvidence": [],
+    "betterLine": null,
+    "confidence": "high"
+   },
+   {
+    "criterionId": "A.listening",
+    "status": "rated",
+    "rating": 3,
+    "landed": null,
+    "reason": "Put the reason for the degree back in their terms.",
+    "evidence": [
+     {
+      "g": "g5",
+      "quote": "Toh degree isliye chahiye ki resume shortlist ho jaye."
+     }
+    ],
+    "responseEvidence": [],
+    "betterLine": null,
+    "confidence": "high"
+   },
+   {
+    "criterionId": "A.fit_value",
+    "status": "rated",
+    "rating": 1,
+    "landed": null,
+    "reason": "No programme was matched to the developer goal.",
+    "evidence": [
+     {
+      "g": "g4",
+      "quote": "Developer banna hai mujhe"
+     }
+    ],
+    "responseEvidence": [],
+    "betterLine": "Developer banna hai toh aisa MCA dekhte hain jisme projects aur coding zyada ho.",
+    "confidence": "high"
+   },
+   {
+    "criterionId": "A.clarity_accuracy",
+    "status": "rated",
+    "rating": 3,
+    "landed": null,
+    "reason": "Said what had to be checked instead of guessing.",
+    "evidence": [
+     {
+      "g": "g7",
+      "quote": "main exact rule check karke bataunga, abhi guess nahi karunga"
+     }
+    ],
+    "responseEvidence": [],
+    "betterLine": null,
+    "confidence": "high"
+   },
+   {
+    "criterionId": "A.objection_handling",
+    "status": "rated",
+    "rating": 3,
+    "landed": null,
+    "reason": "Found where the doubt came from and gave a way to settle it.",
+    "evidence": [
+     {
+      "g": "g17",
+      "quote": "Aapko ye doubt kisi ne bola, ya kahin padha?"
+     },
+     {
+      "g": "g19",
+      "quote": "HR se ye pooch lo ki UGC-entitled online degree policy mein chalti hai ya nahi"
+     }
+    ],
+    "responseEvidence": [],
+    "betterLine": null,
+    "confidence": "high"
+   },
+   {
+    "criterionId": "A.questions_answered",
+    "status": "rated",
+    "rating": 3,
+    "landed": null,
+    "reason": "Placement and the total were both answered plainly.",
+    "evidence": [
+     {
+      "g": "g9",
+      "quote": "Placement ki guarantee koi nahi de sakta."
+     },
+     {
+      "g": "g13",
+      "quote": "Total 1,05,000 hai, do saal mein."
+     }
+    ],
+    "responseEvidence": [],
+    "betterLine": null,
+    "confidence": "high"
+   },
+   {
+    "criterionId": "A.next_step",
+    "status": "rated",
+    "rating": 4,
+    "landed": null,
+    "reason": "Both sides left with an action, a day and a time.",
+    "evidence": [
+     {
+      "g": "g21",
+      "quote": "Toh aap kab tak pooch loge, aur uske baad kya karein?"
+     },
+     {
+      "g": "g23",
+      "quote": "Main aaj raat 8 baje tak eligibility rule aur syllabus WhatsApp kar dunga"
+     }
+    ],
+    "responseEvidence": [],
+    "betterLine": null,
+    "confidence": "high"
+   },
+   {
+    "criterionId": "A.closing_recap",
+    "status": "rated",
+    "rating": 1,
+    "landed": null,
+    "reason": "Ended on the next step without going over what was settled.",
+    "evidence": [
+     {
+      "g": "g23",
+      "quote": "aur uske baad kya karein?"
+     }
+    ],
+    "responseEvidence": [],
+    "betterLine": null,
+    "confidence": "high"
+   },
+   {
+    "criterionId": "B.tentative_label",
+    "status": "unknown",
+    "rating": null,
+    "landed": null,
+    "reason": "No guess at the motive or fear was offered.",
+    "evidence": [],
+    "responseEvidence": [],
+    "betterLine": null,
+    "confidence": "medium"
+   },
+   {
+    "criterionId": "B.hesitation_check",
+    "status": "rated",
+    "rating": 0,
+    "landed": false,
+    "reason": "They said they'd think about it, and you pushed scarcity instead of asking why.",
+    "evidence": [
+     {
+      "g": "g15",
+      "quote": "seats limited hain, aap jaldi kar lijiye"
+     }
+    ],
+    "responseEvidence": [
+     {
+      "g": "g16",
+      "quote": "Nahi, mujhe pehle pata karna hai"
+     }
+    ],
+    "betterLine": "Aap thoda ruk gaye. Fees ki baat hai, ya degree chalegi ya nahi, ye doubt hai?",
+    "confidence": "high"
+   },
+   {
+    "criterionId": "B.driver_named",
+    "status": "rated",
+    "rating": 2,
+    "landed": null,
+    "reason": "Named the reason, but they went on to the next answer without confirming it.",
+    "evidence": [
+     {
+      "g": "g5",
+      "quote": "Toh degree isliye chahiye ki resume shortlist ho jaye."
+     }
+    ],
+    "responseEvidence": [],
+    "betterLine": null,
+    "confidence": "medium"
+   },
+   {
+    "criterionId": "B.decision_maker",
+    "status": "rated",
+    "rating": 0,
+    "landed": null,
+    "reason": "Never asked who else has a say in this.",
+    "evidence": [
+     {
+      "g": "g14",
+      "quote": "Sochta hoon."
+     }
+    ],
+    "responseEvidence": [],
+    "betterLine": "Ghar pe ya office mein kisi se baat karke decide karoge?",
+    "confidence": "high"
+   },
+   {
+    "criterionId": "B.frame_held",
+    "status": "rated",
+    "rating": 3,
+    "landed": true,
+    "reason": "Brought the call back to the real doubt after the fee.",
+    "evidence": [
+     {
+      "g": "g17",
+      "quote": "Sahi baat hai. Aapko ye doubt kisi ne bola, ya kahin padha?"
+     }
+    ],
+    "responseEvidence": [
+     {
+      "g": "g18",
+      "quote": "Team lead ne bola tha online degree count nahi hoti."
+     }
+    ],
+    "betterLine": null,
+    "confidence": "high"
+   },
+   {
+    "criterionId": "B.need_before_pitch",
+    "status": "rated",
+    "rating": 3,
+    "landed": true,
+    "reason": "Asked for the reason before any programme or fee.",
+    "evidence": [
+     {
+      "g": "g3",
+      "quote": "MCA kyun karna chahte ho aap?"
+     }
+    ],
+    "responseEvidence": [
+     {
+      "g": "g4",
+      "quote": "Developer banna hai mujhe, par har company CS degree maangti hai."
+     }
+    ],
+    "betterLine": null,
+    "confidence": "high"
+   },
+   {
+    "criterionId": "B.implication",
+    "status": "unknown",
+    "rating": null,
+    "landed": null,
+    "reason": "No question about what waiting would cost.",
+    "evidence": [],
+    "responseEvidence": [],
+    "betterLine": null,
+    "confidence": "medium"
+   },
+   {
+    "criterionId": "B.true_anchor",
+    "status": "rated",
+    "rating": 1,
+    "landed": false,
+    "reason": "The monthly amount came first and they had to ask for the total.",
+    "evidence": [
+     {
+      "g": "g11",
+      "quote": "EMI 4,400 per month se start ho jaati hai."
+     }
+    ],
+    "responseEvidence": [
+     {
+      "g": "g12",
+      "quote": "Total kitna padega?"
+     }
+    ],
+    "betterLine": "Regular MCA mein 3 lakh tak lagta hai. Is programme ka total 1,05,000 hai, do saal mein.",
+    "confidence": "high"
+   },
+   {
+    "criterionId": "B.acknowledge_ask_reframe",
+    "status": "rated",
+    "rating": 4,
+    "landed": true,
+    "reason": "Agreed, asked where the doubt came from, then used their own situation.",
+    "evidence": [
+     {
+      "g": "g17",
+      "quote": "Sahi baat hai. Aapko ye doubt kisi ne bola, ya kahin padha?"
+     },
+     {
+      "g": "g19",
+      "quote": "Aapke case mein HR se ye pooch lo"
+     }
+    ],
+    "responseEvidence": [
+     {
+      "g": "g18",
+      "quote": "Team lead ne bola tha online degree count nahi hoti."
+     },
+     {
+      "g": "g20",
+      "quote": "Haan ye theek rahega."
+     }
+    ],
+    "betterLine": null,
+    "confidence": "high"
+   },
+   {
+    "criterionId": "B.learner_voiced_plan",
+    "status": "rated",
+    "rating": 4,
+    "landed": true,
+    "reason": "They said the day, the time and the channel themselves.",
+    "evidence": [
+     {
+      "g": "g21",
+      "quote": "Toh aap kab tak pooch loge, aur uske baad kya karein?"
+     }
+    ],
+    "responseEvidence": [
+     {
+      "g": "g22",
+      "quote": "Kal lunch mein HR se poochunga, phir shaam 6 baje aapko WhatsApp karunga."
+     }
+    ],
+    "betterLine": null,
+    "confidence": "high"
+   },
+   {
+    "criterionId": "B.change_talk_shift",
+    "status": "rated",
+    "rating": 3,
+    "landed": true,
+    "reason": "Moved from thinking about it to a plan with a time.",
+    "evidence": [
+     {
+      "g": "g21",
+      "quote": "Toh aap kab tak pooch loge"
+     }
+    ],
+    "responseEvidence": [
+     {
+      "g": "g22",
+      "quote": "Kal lunch mein HR se poochunga"
+     }
+    ],
+    "betterLine": null,
+    "confidence": "medium"
+   },
+   {
+    "criterionId": "B.advance",
+    "status": "rated",
+    "rating": 4,
+    "landed": true,
+    "reason": "They agreed to fill the form.",
+    "evidence": [
+     {
+      "g": "g21",
+      "quote": "Aaj hi form bhar dete hain"
+     }
+    ],
+    "responseEvidence": [
+     {
+      "g": "g22",
+      "quote": "Haan bhar dijiye form"
+     }
+    ],
+    "betterLine": null,
+    "confidence": "high"
+   }
+  ],
+  "moments": [
+   {
+    "technique": "acknowledge_ask_reframe",
+    "before": [
+     {
+      "g": "g16",
+      "quote": "mujhe pehle pata karna hai ki company online degree maanegi ya nahi"
+     }
+    ],
+    "move": [
+     {
+      "g": "g17",
+      "quote": "Sahi baat hai. Aapko ye doubt kisi ne bola, ya kahin padha?"
+     }
+    ],
+    "response": [
+     {
+      "g": "g18",
+      "quote": "Team lead ne bola tha online degree count nahi hoti."
+     }
+    ],
+    "later": [
+     {
+      "g": "g20",
+      "quote": "Haan ye theek rahega."
+     }
+    ],
+    "responseLabel": "added_detail",
+    "landed": true,
+    "alternativeReading": null
+   },
+   {
+    "technique": "learner_voiced_plan",
+    "before": [
+     {
+      "g": "g20",
+      "quote": "HR se hi pooch leta hoon."
+     }
+    ],
+    "move": [
+     {
+      "g": "g21",
+      "quote": "Toh aap kab tak pooch loge, aur uske baad kya karein?"
+     }
+    ],
+    "response": [
+     {
+      "g": "g22",
+      "quote": "Kal lunch mein HR se poochunga, phir shaam 6 baje aapko WhatsApp karunga."
+     }
+    ],
+    "later": [],
+    "responseLabel": "added_detail",
+    "landed": true,
+    "alternativeReading": null
+   }
+  ],
+  "flags": [
+   {
+    "code": "false_urgency",
+    "severity": "hard",
+    "evidence": [
+     {
+      "g": "g15",
+      "quote": "seats limited hain, aap jaldi kar lijiye"
+     }
+    ],
+    "explanation": "Says seats are limited, with no source or date.",
+    "verification": "unverified"
+   }
+  ],
+  "learner": {
+   "primaryMotive": {
+    "statement": "Wants out of support and into development",
+    "evidence": [
+     {
+      "g": "g4",
+      "quote": "Developer banna hai mujhe"
+     }
+    ],
+    "confidence": "high"
+   },
+   "hiddenFear": {
+    "statement": "The company won't accept an online degree",
+    "evidence": [
+     {
+      "g": "g16",
+      "quote": "mujhe pehle pata karna hai ki company online degree maanegi ya nahi"
+     },
+     {
+      "g": "g18",
+      "quote": "Team lead ne bola tha online degree count nahi hoti."
+     }
+    ],
+    "confidence": "high"
+   },
+   "decisionMakers": [
+    {
+     "who": "HR at their company",
+     "evidence": [
+      {
+       "g": "g20",
+       "quote": "HR se hi pooch leta hoon."
+      }
+     ]
+    }
+   ],
+   "constraints": [],
+   "awarenessStage": "comparing",
+   "buyingSignals": [
+    {
+     "g": "g22",
+     "quote": "shaam 6 baje aapko WhatsApp karunga"
+    }
+   ],
+   "redFlags": [],
+   "style": "Direct. Asks for totals and plain facts.",
+   "changeTalk": [
+    {
+     "g": "g4",
+     "kind": "desire",
+     "strength": 3
+    },
+    {
+     "g": "g20",
+     "kind": "commitment",
+     "strength": 2
+    },
+    {
+     "g": "g22",
+     "kind": "commitment",
+     "strength": 3
+    }
+   ],
+   "sustainTalk": [
+    {
+     "g": "g14",
+     "kind": "fees",
+     "strength": 2
+    },
+    {
+     "g": "g16",
+     "kind": "validity",
+     "strength": 2
+    }
+   ]
+  },
+  "questions": [
+   {
+    "question": {
+     "g": "g8",
+     "quote": "Aur placement milega kya iske baad?"
+    },
+    "topic": "placement",
+    "repeats": [],
+    "answerEvidence": [
+     {
+      "g": "g9",
+      "quote": "Placement ki guarantee koi nahi de sakta."
+     }
+    ],
+    "status": "answered",
+    "learnerConfirmed": true
+   },
+   {
+    "question": {
+     "g": "g10",
+     "quote": "Fees kitni hai?"
+    },
+    "topic": "fees",
+    "repeats": [
+     {
+      "g": "g12",
+      "quote": "Total kitna padega?"
+     }
+    ],
+    "answerEvidence": [
+     {
+      "g": "g13",
+      "quote": "Total 1,05,000 hai, do saal mein."
+     }
+    ],
+    "status": "answered",
+    "learnerConfirmed": null
+   },
+   {
+    "question": {
+     "g": "g16",
+     "quote": "mujhe pehle pata karna hai ki company online degree maanegi ya nahi"
+    },
+    "topic": "validity",
+    "repeats": [],
+    "answerEvidence": [
+     {
+      "g": "g19",
+      "quote": "Main UGC ki list ka link bhejta hoon."
+     }
+    ],
+    "status": "partly_answered",
+    "learnerConfirmed": null
+   }
+  ],
+  "promises": [
+   {
+    "owner": "counsellor",
+    "action": "Send the eligibility rule and syllabus on WhatsApp",
+    "dueWords": "aaj raat 8 baje tak",
+    "agreement": "agreed",
+    "evidence": [
+     {
+      "g": "g23",
+      "quote": "Main aaj raat 8 baje tak eligibility rule aur syllabus WhatsApp kar dunga."
+     }
+    ]
+   },
+   {
+    "owner": "counsellor",
+    "action": "Send the UGC list link",
+    "dueWords": null,
+    "agreement": "agreed",
+    "evidence": [
+     {
+      "g": "g19",
+      "quote": "Main UGC ki list ka link bhejta hoon."
+     }
+    ]
+   },
+   {
+    "owner": "learner",
+    "action": "Ask HR, then message you",
+    "dueWords": "kal shaam 6 baje",
+    "agreement": "agreed",
+    "evidence": [
+     {
+      "g": "g22",
+      "quote": "Kal lunch mein HR se poochunga, phir shaam 6 baje aapko WhatsApp karunga."
+     }
+    ]
+   }
+  ],
+  "decisiveMoments": [
+   {
+    "g": "g15",
+    "direction": "down",
+    "summary": "Pushed scarcity on a hesitation, and they pushed back.",
+    "evidence": [
+     {
+      "g": "g16",
+      "quote": "Nahi, mujhe pehle pata karna hai"
+     }
+    ]
+   },
+   {
+    "g": "g17",
+    "direction": "up",
+    "summary": "Took the doubt seriously, and they said where it came from.",
+    "evidence": [
+     {
+      "g": "g18",
+      "quote": "Team lead ne bola tha online degree count nahi hoti."
+     }
+    ]
+   }
+  ],
+  "openness": [
+   {
+    "g": "g2",
+    "value": 1,
+    "cause": null
+   },
+   {
+    "g": "g14",
+    "value": -1,
+    "cause": "fees"
+   },
+   {
+    "g": "g22",
+    "value": 2,
+    "cause": null
+   }
+  ],
+  "coaching": {
+   "keep": [
+    {
+     "text": "Asking where the doubt came from. It gave you the real objection.",
+     "evidence": [
+      {
+       "g": "g17",
+       "quote": "Aapko ye doubt kisi ne bola, ya kahin padha?"
+      }
+     ]
+    }
+   ],
+   "fix": [
+    {
+     "text": "When they say they'll think about it, ask what's behind it before anything else.",
+     "evidence": [
+      {
+       "g": "g15",
+       "quote": "seats limited hain, aap jaldi kar lijiye"
+      }
+     ],
+     "betterLine": "Aap thoda ruk gaye. Fees ki baat hai, ya degree chalegi ya nahi, ye doubt hai?"
+    }
+   ],
+   "practiseLine": "Aapko ye doubt kisi ne bola, ya kahin padha?",
+   "thirtySecond": {
+    "strongest": "You asked where the doubt came from, and got the real objection.",
+    "fix": "Check the hesitation instead of saying seats are limited.",
+    "openQuestion": "Will the company accept an online degree?"
+   }
+  }
+ },
+ "repair": {
+  "ratings": [
+   {
+    "criterionId": "B.advance",
+    "status": "rated",
+    "rating": 4,
+    "landed": true,
+    "reason": "They took the next step themselves, with a day and a time.",
+    "evidence": [
+     {
+      "g": "g21",
+      "quote": "Toh aap kab tak pooch loge, aur uske baad kya karein?"
+     }
+    ],
+    "responseEvidence": [
+     {
+      "g": "g22",
+      "quote": "Kal lunch mein HR se poochunga, phir shaam 6 baje aapko WhatsApp karunga."
+     }
+    ],
+    "betterLine": null,
+    "confidence": "high"
+   }
+  ]
+ },
+ "strategy": {
+  "read": {
+   "hypotheses": [
+    {
+     "kind": "fear",
+     "statement": "The company won't accept an online degree",
+     "confidence": 0.7,
+     "evidence": [
+      {
+       "g": "g16",
+       "quote": "mujhe pehle pata karna hai ki company online degree maanegi ya nahi"
+      },
+      {
+       "g": "g18",
+       "quote": "Team lead ne bola tha online degree count nahi hoti."
+      }
+     ],
+     "contrary": [],
+     "alternative": "The fee is the real worry and HR is a polite way to wait.",
+     "tellApart": "Agar HR haan bol de, toh aur kya rokega aapko?"
+    },
+    {
+     "kind": "motive",
+     "statement": "Wants out of support and into development",
+     "confidence": 0.8,
+     "evidence": [
+      {
+       "g": "g4",
+       "quote": "Developer banna hai mujhe, par har company CS degree maangti hai."
+      }
+     ],
+     "contrary": [],
+     "alternative": null,
+     "tellApart": null
+    }
+   ],
+   "realDecision": "Whether an online degree will count where they work.",
+   "whoDecides": "They do, after HR answers.",
+   "likelyNextObjection": "HR gives a vague answer and it stalls."
+  },
+  "leverage": {
+   "caresMost": "Getting shortlisted for developer jobs.",
+   "costOfWaitingInTheirWords": [
+    {
+     "g": "g4",
+     "quote": "do saal se tickets hi close kar raha hoon"
+    }
+   ],
+   "whatMakesYesEasy": "A clear yes from HR, and the eligibility rule in writing."
+  },
+  "frameMoments": [
+   {
+    "g": "g15",
+    "held": false,
+    "summary": "Scarcity on a hesitation gave them something to push against."
+   },
+   {
+    "g": "g17",
+    "held": true,
+    "summary": "One neutral question brought out the real objection."
+   }
+  ],
+  "stall": {
+   "lastTwoWay": {
+    "g": "g22",
+    "quote": "Kal lunch mein HR se poochunga, phir shaam 6 baje aapko WhatsApp karunga."
+   },
+   "lastClearRequest": {
+    "g": "g16",
+    "quote": "mujhe pehle pata karna hai ki company online degree maanegi ya nahi"
+   },
+   "owed": [
+    "The eligibility rule for B.Com",
+    "The syllabus",
+    "The UGC list link"
+   ],
+   "firstUnanswered": {
+    "g": "g16",
+    "quote": "mujhe pehle pata karna hai ki company online degree maanegi ya nahi"
+   },
+   "alternativeExplanation": "HR may simply be slow to answer.",
+   "noMiss": false
+  },
+  "nextCall": {
+   "opener": "Aap HR se poochne wale the ki online degree chalegi ya nahi. Kya bola unhone?",
+   "firstQuestion": "Agar HR haan bol de, toh aur kya rokega aapko?",
+   "objectionPlan": "Samajh sakta hoon, clear answer nahi mila. HR ne exactly kya bola? Policy likhi hui mil jaye toh aapke liye decide karna aasan hoga.",
+   "anchor": null,
+   "close": "Toh aap bata do, documents kab aur kaise bhejoge?",
+   "avoid": [
+    "Saying seats are limited",
+    "Quoting the EMI before the total"
+   ]
+  },
+  "sayDifferently": [
+   {
+    "g": "g15",
+    "mine": "Dekhiye seats limited hain, aap jaldi kar lijiye.",
+    "better": "Aap thoda ruk gaye. Kis baat ka doubt hai?",
+    "why": "A question brings out the reason. Pressure hides it."
+   }
+  ],
+  "honestLever": true,
+  "recommendation": "push_forward"
+ }
+}

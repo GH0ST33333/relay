@@ -6,6 +6,8 @@ import { checkClaims, factsSaid } from "../../src/domain/validate/claims"
 import { locateQuote, normaliseQuote, quoteInText } from "../../src/domain/validate/quotes"
 import { compact, combinedAnswer, conform, RATING_EXAMPLE, RATING_SCHEMA, type SchemaIssue } from "../../src/domain/validate/schema"
 import { applyRepair, readReviewBody } from "../../src/domain/validate/answer"
+import { asSaid } from "../../src/domain/validate/review"
+import { resolveDue } from "../../src/domain/detect/when"
 import { unsafeSuggestion } from "../../src/domain/validate/suggestions"
 import { reviewOf, transcriptOf, type Sample } from "../../src/services/samples"
 import { buildRepairMessage } from "../../src/domain/packet/build"
@@ -144,6 +146,19 @@ describe("claims and suggestions (§7.1.5, §1.4)", () => {
 })
 
 describe("questions and promises (§7.1.7)", () => {
+  test("a due time shortened by Gemini still counts when every word was said, in order", () => {
+    const line = "Kal lunch mein HR se poochunga, phir shaam 6 baje aapko WhatsApp karunga."
+    assert.equal(asSaid("phir shaam 6 baje", line), "phir shaam 6 baje")
+    assert.equal(asSaid("kal shaam 6 baje", line), "Kal … shaam 6 baje")
+    assert.equal(resolveDue(asSaid("kal shaam 6 baje", line), line, "2026-12-22T13:05:00+05:30"), "2026-12-23T18:00:00+05:30")
+    assert.equal(asSaid("kal shaam 6 baje", "Kal bataya tha, kal office se shaam 6 baje bhejunga"), "kal … shaam 6 baje", "the nearer kal")
+    for (const [words, said, why] of [
+      ["kal shaam 6 baje", "Kal HR se poochunga, parso shaam 6 baje batata hoon.", "another day in between"],
+      ["kal shaam 6 baje", "Kal subah 10 baje HR se milunga, phir shaam 6 baje call.", "another time in between"],
+      ["shaam 6 baje kal", line, "not in that order"],
+      ["kal shaam 7 baje", line, "7 was never said"],
+    ] as const) assert.equal(asSaid(words, said), null, why)
+  })
   test("'answered' needs a later line of mine", () => {
     const r = change((s) => { s.review.questions = [{ q: "g14|Exams kab hote hain?", topic: "exam timing", answer: ["g13"], status: "answered", confirmed: true }] })
     assert.equal(r.review.questions[0]?.status, "unknown")
