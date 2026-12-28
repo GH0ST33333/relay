@@ -54,14 +54,17 @@ function row(c: Call, l: Learner | undefined): HTMLElement {
   const next = nextStep(c)
   const s = c.summary
   const sample = c.source.fileName?.startsWith("SAMPLE") ? c.source.fileName.replace(/^SAMPLE \w+ /, "") : null
+  /** On a phone each row becomes a small card, so a cell carries its own label and an empty one is left out. */
+  const cell = (label: string, value: Node | string | null | undefined, look = "") => h("td", { class: `${look}${value ? "" : " blank"}`.trim() || null, "data-label": label }, value ?? "–")
+  const score = (label: string, value: number | null | undefined) => h("td", { class: `num${value === null || value === undefined ? " blank" : ""}`, "data-label": label }, scoreText(value ?? null, label))
   return h("tr", null,
     h("td", { class: "time" }, showDateTime(c.startedAt)),
     h("th", { scope: "row" }, h("a", { href: `#/call/${c.id}` }, l?.alias ?? "Not linked", spoken(`, call on ${showDateTime(c.startedAt)}`)), l?.displayName && h("small", null, l.displayName), sample && h("small", null, `Sample: ${sample}`)),
-    h("td", { class: "time" }, showDuration(c.durationSec)),
-    h("td", { class: "kind" }, c.purpose || c.purposeOverride ? humanise(c.purposeOverride ?? c.purpose ?? "") : "–"),
-    h("td", null, s?.mainConcern ? humanise(s.mainConcern) : "–"),
-    h("td", { class: "num" }, scoreText(s?.A ?? null, "Counselling")), h("td", { class: "num" }, scoreText(s?.B ?? null, "Influence")), h("td", { class: "num" }, scoreText(s?.callScore ?? null, "Call")),
-    h("td", null, s ? integrityChip(s.integrity) : "–"),
-    h("td", null, next ? (next.urgent ? chip(next.label, "warn") : h("span", { class: "quiet" }, next.label)) : h("span", { class: "quiet" }, "Done")),
+    cell("Length", showDuration(c.durationSec), "time"),
+    cell("Kind", c.purpose || c.purposeOverride ? humanise(c.purposeOverride ?? c.purpose ?? "") : null, "kind"),
+    cell("Main concern", s?.mainConcern ? humanise(s.mainConcern) : null),
+    score("Counselling", s?.A), score("Influence", s?.B), score("Call", s?.callScore),
+    cell("Integrity", s ? integrityChip(s.integrity) : null),
+    cell("Next", next ? (next.urgent ? chip(next.label, "warn") : h("span", { class: "quiet" }, next.label)) : h("span", { class: "quiet" }, "Done")),
   )
 }

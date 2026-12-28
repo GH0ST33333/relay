@@ -112,6 +112,9 @@ describe("due times (§10.4, §15.2)", () => {
     assert.equal(due("kal subah 11 baje", "kal subah 11 baje call karunga"), "2026-12-29T11:00:00+05:30")
     for (const vague of ["salary ke baad", "next week", "month end", "Diwali ke baad", "jaldi"]) assert.equal(due(vague, `${vague} bhar dunga`), null, vague)
     assert.equal(resolveDue("kal", "kal bhejunga", null), null, "no call date, no due date")
+    // The verb beside "kal" decides, whatever else is said in the same breath.
+    assert.equal(due("kal", "Exam dates aur weekly plan main kal bhejunga, aur Monday 7 baje baat karte hain. Kuch miss kiya?"), "2026-12-29T23:59:00+05:30")
+    assert.equal(due("kal", "Brochure kal bheja tha, baaki dates pata karke bataunga."), "2026-12-27T23:59:00+05:30")
     assert.equal(due("shaam tak", "shaam tak bhej dunga", "2026-12-28T21:00:00+05:30"), null, "this evening is already over")
   })
 })

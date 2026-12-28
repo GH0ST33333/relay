@@ -772,6 +772,8 @@ export type Settings = Stamped & {
   browserProfile: string
   origin: string
   lastBackupAt: string | null
+  /** Added. The Gemini model I last said I used, so I don't have to type it for every call (§3.3). */
+  geminiModel: string
 }
 
 export type RubricVersion = Stamped & {

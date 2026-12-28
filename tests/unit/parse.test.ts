@@ -85,6 +85,17 @@ describe("paste-back parsing (§6.7)", () => {
     }
   })
 
+  test("a single body is read the same with or without a wrapper, even when it's cut", () => {
+    for (const [shape, body, wrapper] of [["review", review, "review"], ["transcribe", transcript, "transcript"], ["strategy", { read: { realDecision: "x" }, recommendation: "nurture" }, "strategist"]] as const) {
+      const flat = { ...env, ...body }
+      assert.deepEqual(completed(parseParts([JSON.stringify(flat)], shape)), flat)
+      assert.deepEqual(completed(parseParts([JSON.stringify({ ...env, [wrapper]: body })], shape)), flat, wrapper)
+    }
+    const wrapped = JSON.stringify({ ...env, transcript })
+    const first = parseParts([wrapped.slice(0, wrapped.indexOf('"g3"') + 20)], "transcribe")
+    assert.match(first.kind === "needs_more" ? first.ask : "", /from turn g3/)
+  })
+
   test("two code blocks in one reply are read together", () => {
     const text = `Part 1\n\`\`\`json\n${JSON.stringify({ ...env, transcript })}\n\`\`\`\nPart 2\n\`\`\`json\n${JSON.stringify({ ...env, review })}\n\`\`\``
     assert.deepEqual(completed(parseParts([text], "combined")), full)

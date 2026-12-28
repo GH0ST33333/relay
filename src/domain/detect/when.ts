@@ -88,11 +88,10 @@ export function resolveDue(dueWords: string | null, sentence: string, callStarte
   } else if (firstHit(pattern(TODAY), words)) offset = 0
   else if (firstHit(pattern(TOMORROW), words)) offset = 1
   else if (firstHit(pattern(KAL), words) || firstHit(pattern(PARSO), words)) {
-    const days = firstHit(pattern(PARSO), words) ? 2 : 1
-    const future = firstHit(FUTURE, sentence) !== null
-    const past = firstHit(PAST, sentence) !== null
-    if (future === past) return null
-    offset = future ? days : -days
+    const parso = firstHit(pattern(PARSO), words) !== null
+    const ahead = isAhead(sentence, pattern(parso ? PARSO : KAL))
+    if (ahead === null) return null
+    offset = (parso ? 2 : 1) * (ahead ? 1 : -1)
   } else if (weekday) {
     const target = WEEKDAYS[weekday.text.toLowerCase()]
     if (target === undefined) return null
@@ -120,6 +119,16 @@ export function resolveDue(dueWords: string | null, sentence: string, callStarte
     ;[hour, minute] = partEnd
   }
   return toIstIso(fromIst(start.year, start.month, start.day + offset, hour, minute))
+}
+
+/** Tomorrow or yesterday? The verb in the same clause decides: "main kal bhejunga, kuch miss kiya?" is tomorrow. */
+function isAhead(sentence: string, day: RegExp): boolean | null {
+  const read = (text: string) => {
+    const [future, past] = [firstHit(FUTURE, text) !== null, firstHit(PAST, text) !== null]
+    return future === past ? null : future
+  }
+  const clause = sentence.split(/[,.;!?।]+/).find((part) => firstHit(day, part))
+  return (clause ? read(clause) : null) ?? read(sentence)
 }
 
 /** "kal shaam tak" with no hour: the end of that part of the day. */

@@ -158,7 +158,7 @@ async function tabs(app: App, v: CallView): Promise<HTMLElement> {
   const list: Tab[] = [
     { key: "check", label: "Check", count: queue.length, draw: () => checkTab(app, v, queue) }, { key: "scores", label: "Scores", draw: () => scoresTab(app, v) }, { key: "learner", label: "Learner", draw: () => learnerTab(app, v) },
     { key: "strategist", label: "Strategist", draw: () => strategistTab(app, v) }, { key: "questions", label: "Questions", count: review.questions.filter((q) => q.status !== "answered" && q.status !== "withdrawn").length, draw: () => questionsTab(v) },
-    { key: "promises", label: "Promises", draw: () => promisesTab(app, v) }, { key: "flags", label: "Flags", count: undecided, draw: () => flagsTab(app, v) }, { key: "raw", label: "Raw", draw: () => rawTab(v) },
+    { key: "promises", label: "Promises", draw: () => promisesTab(app, v) }, { key: "flags", label: "Flags", count: undecided, draw: () => flagsTab(app, v) }, { key: "raw", label: "Raw", draw: () => rawTab(app, v) },
   ]
   const key = `tab:${v.call.id}`
   const fallback = undecided ? "flags" : "scores"

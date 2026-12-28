@@ -32,9 +32,18 @@ export function tooLarge(text: string): boolean {
   return bytes > MAX_PASTE_BYTES
 }
 
-/** Puts a body that arrived without its wrapper where it belongs, e.g. a bare {"purpose": …} in a combined answer. */
+/** Names Gemini might wrap a single body in, though the schema has it at the top level. */
+const WRAPPERS: Record<Exclude<AnswerShape, "combined">, string[]> = { transcribe: ["transcript"], review: ["review"], strategy: ["strategy", "strategist", "plan"] }
+
+/** Puts a body where it belongs, whether it lost its wrapper (a bare {"purpose": …} in a combined answer) or gained one. */
 function place(part: Json, shape: AnswerShape): Json {
-  if (shape !== "combined" || "transcript" in part || "review" in part) return part
+  if (shape !== "combined") {
+    const wrapper = WRAPPERS[shape].find((k) => isObject(part[k]))
+    if (!wrapper) return part
+    const { [wrapper]: body, ...rest } = part
+    return { ...rest, ...(body as Json) }
+  }
+  if ("transcript" in part || "review" in part) return part
   const pick = (keys: string[]) => Object.fromEntries(Object.entries(part).filter(([k]) => keys.includes(k)))
   const rest = Object.fromEntries(Object.entries(part).filter(([k]) => !TRANSCRIPT_KEYS.includes(k) && !REVIEW_KEYS.includes(k)))
   // "limitations" is in both bodies, so it goes with whichever body the rest of the part belongs to.

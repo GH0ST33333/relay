@@ -147,6 +147,8 @@ export class App {
 
   toast(text: string, tone: "plain" | "bad" = "plain") {
     const note = h("div", { class: `toast toast--${tone}` }, h("span", null, text), button("Dismiss", () => note.remove(), "quiet"))
+    // The same words again replace the old note instead of piling up.
+    for (const old of this.toasts.children) if (old.firstElementChild?.textContent === text) old.remove()
     this.toasts.append(note)
     while (this.toasts.childElementCount > 3) this.toasts.firstElementChild?.remove()
     if (tone === "plain") setTimeout(() => note.remove(), 6000)

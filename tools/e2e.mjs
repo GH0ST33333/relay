@@ -49,6 +49,6 @@ if (already === "none") {
   }
 }
 
-const run = spawnSync(process.execPath, ["--test", "--test-reporter=spec", ...files.map((n) => join("tests/e2e", n))], { cwd: root, stdio: "inherit" })
+const run = spawnSync(process.execPath, ["--test", "--test-timeout=60000", "--test-reporter=spec", ...files.map((n) => join("tests/e2e", n))], { cwd: root, stdio: "inherit" })
 server?.kill()
 process.exit(run.status ?? 1)

@@ -1,7 +1,7 @@
 /** The tabs beside the transcript. Every number and claim here can be clicked back to somebody's exact words. */
 import { REASONS } from "../../domain/memory/lessons"
 import { effective, isUndecided } from "../../domain/score"
-import { showClock, showDateTime } from "../../domain/time"
+import { showClock, showDateTime, showDue } from "../../domain/time"
 import type { CorrectionReason, Criterion, CriterionRating, Evidence, IntegrityFlag, Lesson, MyRating, QuestionObservation, Rubric, StrategistPlan, ThirdShare } from "../../domain/types"
 import { REASON_TEXT, type QueueItem } from "../../domain/validate/queue"
 import { purposeOf } from "../../domain/review"
@@ -12,7 +12,7 @@ import { activeRubric } from "../../services/rubrics"
 import type { App } from "../app"
 import { button, chip, empty, field, humanise, scoreText, select } from "../components/common"
 import { jumpTo, MARKS_LEGEND, quote, quotes, speakerName } from "../components/evidence"
-import { exchangePanel, reportLists } from "../components/exchange"
+import { exchangePanel, lastResult, repairOffer, reportLists } from "../components/exchange"
 import { ClipPlayer } from "../components/player"
 import { h } from "../dom"
 
@@ -198,9 +198,9 @@ export async function strategistTab(app: App, v: CallView): Promise<HTMLElement>
   const stage = app.view.get(`stage:${v.call.id}`)
   if (stage === "strategy") return h("div", null, v.plan && button("Back to the plan", () => { app.view.delete(`stage:${v.call.id}`); void app.render() }, "quiet"), await exchangePanel(app, v, "strategy"))
   const ask = (label: string) => app.writable && button(label, () => { app.view.set(`stage:${v.call.id}`, "strategy"); void app.render() }, v.plan ? "plain" : "main")
-  if (!v.plan) return h("div", { class: "stack" }, h("p", null, "A separate read of this learner and a plan for the next call. It costs one more Gemini reply, in a fresh chat, and sends text only."), h("p", { class: "quiet" }, "The review is complete without it."), ask("Add strategy"))
-  if (v.plan.stale) return h("div", { class: "stack" }, h("p", { class: "note note--warn" }, h("strong", null, "Withdrawn. "), "You corrected a line this plan relied on, so its advice may be wrong. Undoing the correction brings it back."), ask("Ask for a new strategy"))
-  return h("div", { class: "stack" }, planView(v, v.plan), ask("Ask again"))
+  if (!v.plan) return h("div", { class: "stack" }, h("p", null, "A separate read of this learner and a plan for the next call. It costs one more Gemini reply, in a fresh chat, and sends text only."), h("p", { class: "quiet" }, "The review is complete without it."), h("div", { class: "actions" }, ask("Add strategy")))
+  if (v.plan.stale) return h("div", { class: "stack" }, h("p", { class: "note note--warn" }, h("strong", null, "Withdrawn. "), "You corrected a line this plan relied on, so its advice may be wrong. Undoing the correction brings it back."), h("div", { class: "actions" }, ask("Ask for a new strategy")))
+  return h("div", { class: "stack" }, planView(v, v.plan), h("div", { class: "actions" }, ask("Ask again")))
 }
 
 function planView(v: CallView, p: StrategistPlan): HTMLElement {
@@ -245,7 +245,7 @@ export const promisesTab = (app: App, v: CallView) => {
   const now = app.ctx.nowMs()
   return h("div", { class: "stack" }, list.length ? h("ul", { class: "cards" }, list.map((p) => h("li", { class: "card" },
     h("p", { class: "card__meta" }, h("strong", null, p.owner === "counsellor" ? "You" : p.owner === "learner" ? "Learner" : "Someone else"), chip(p.agreement === "unclear" ? "They asked; not clearly agreed" : humanise(p.agreement), p.agreement === "agreed" ? "good" : "plain")),
-    h("p", null, p.action), h("p", { class: "quiet" }, p.dueAt ? `Due ${showDateTime(p.dueAt)}${Date.parse(p.dueAt) < now ? ", which has passed" : ""} ("${p.dueWords}")` : p.dueWords ? `"${p.dueWords}": no exact time` : "No time was given"), quotes(v, p.evidence)))) : empty("Nobody promised anything in this call."),
+    h("p", null, p.action), h("p", { class: "quiet" }, p.dueAt ? `Due ${showDue(p.dueAt)}${Date.parse(p.dueAt) < now ? ", which has passed" : ""} ("${p.dueWords}")` : p.dueWords ? `"${p.dueWords}": no exact time` : "No time was given"), quotes(v, p.evidence)))) : empty("Nobody promised anything in this call."),
   v.learner && list.length > 0 && h("p", { class: "hint" }, "Mark promises as done on the ", h("a", { href: `#/learner/${v.learner.id}` }, `${v.learner.alias} page`), "."))
 }
 
@@ -300,7 +300,7 @@ function reasonForm(app: App, v: CallView, kind: "flag" | "moment", reasons: rea
 
 // ---------------------------------------------------------------- Raw
 
-export function rawTab(v: CallView): HTMLElement {
+export function rawTab(app: App, v: CallView): HTMLElement {
   const r = v.review
   if (!r) return h("div", null)
   const m = r.metrics
@@ -310,7 +310,9 @@ export function rawTab(v: CallView): HTMLElement {
   const counts = new Map<string, number>()
   for (const c of r.detectorCandidates) counts.set(c.detector, (counts.get(c.detector) ?? 0) + 1)
   return h("div", { class: "stack" },
-    h("section", { class: "block" }, h("h2", null, "What Relay changed or threw out"), reportLists(r.validation)),
+    h("section", { class: "block" }, h("h2", null, "What Relay changed or threw out"), reportLists(r.validation),
+      // Right after an answer the same offer is at the top of the page.
+      !lastResult(app, v.call.id) && repairOffer(app, v, v.packet?.stage ?? "review", v.packet?.stage === "strategy" ? v.plan?.validation.repairMessage ?? null : r.validation.repairMessage)),
     r.limitations.length > 0 && h("section", { class: "block" }, h("h2", null, "Limits of this review"), h("ul", { class: "lines" }, r.limitations.map((l) => h("li", null, l)))),
     h("section", { class: "block" }, h("h2", null, "Measurements"), h("p", { class: "quiet" }, m.timedUnavailable ?? "Approximate: Gemini's times are whole seconds."), facts([
       ["You talked", pct(m.talkShare)], ["Your longest stretch", sec(m.longestCounsellorSec)], ["Their longest stretch", sec(m.longestLearnerSec)], ["Questions you asked", m.counsellorQuestions], ["Open questions", pct(m.openQuestionShare)], ["Reflections per question", m.reflectionToQuestion === null ? "Unavailable" : m.reflectionToQuestion.toFixed(1)],
@@ -319,7 +321,7 @@ export function rawTab(v: CallView): HTMLElement {
     ])),
     h("section", { class: "block" }, h("h2", null, "Relay's own checks"), h("p", { class: "quiet" }, "Phrases found without Gemini. Hints, not findings."), h("ul", { class: "tags" }, [...counts].sort((a, b) => b[1] - a[1]).map(([name, n]) => h("li", null, `${humanise(name)} ${n}`)))),
     h("section", { class: "block" }, h("h2", null, "Versions"), facts([
-      ["Rubric", r.versions.rubric], ["Review prompt", r.versions.reviewerPrompt], ["Strategy prompt", r.versions.strategistPrompt ?? "Not used"], ["Answer format", r.versions.schema], ["Checks", r.versions.detectors], ["Route", "Gemini app, by hand"], ["Message code", r.packetId], ["Message fingerprint", v.packet?.textHash.slice(0, 16) ?? "–"],
+      ["Rubric", r.versions.rubric], ["Review prompt", r.versions.reviewerPrompt], ["Strategy prompt", r.versions.strategistPrompt ?? "Not used"], ["Answer format", r.versions.schema], ["Checks", r.versions.detectors], ["Route", "Gemini app, by hand"], ["Gemini model", r.model ?? "Not recorded"], ["Message code", r.packetId], ["Message fingerprint", v.packet?.textHash.slice(0, 16) ?? "–"],
       ["Transcript", `Revision ${r.transcriptRevision}`], ["Accepted", showDateTime(r.createdAt)],
     ])))
 }

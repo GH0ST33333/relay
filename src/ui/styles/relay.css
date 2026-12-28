@@ -129,7 +129,8 @@ details[open] > summary { margin-bottom: 10px; }
 .score--none { color: var(--soft); font-weight: 400; }
 
 /* ---------- Tables */
-.table-wrap { overflow-x: auto; }
+/* Positioned, so the hidden text inside it scrolls with it instead of widening the page. */
+.table-wrap { position: relative; overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; }
 .calls th, .calls td { padding: 11px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: baseline; }
 .calls .num { text-align: right; }
@@ -321,6 +322,14 @@ dialog::backdrop { background: rgb(0 0 0 / .65); }
   .banner { width: calc(100% - 32px); }
 }
 @media (max-width: 620px) {
+  /* A ten-column table can't be read on a phone, so each row becomes a card. */
+  .calls thead { display: none; }
+  .calls, .calls tbody { display: block; }
+  .calls tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  .calls td, .calls tbody th { display: inline-flex; align-items: baseline; gap: 6px; padding: 0; border: 0; }
+  .calls tbody th { order: -1; font-size: 17px; }
+  .calls [data-label]::before { content: attr(data-label); font-size: 13px; color: var(--soft); }
+  .calls .blank { display: none; }
   .summary, .options { grid-template-columns: minmax(0, 1fr); }
   .brief__row { grid-template-columns: minmax(0, 1fr); gap: 3px; }
   .turn { grid-template-columns: 40px minmax(0, 1fr); gap: 8px; }

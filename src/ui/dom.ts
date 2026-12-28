@@ -3,7 +3,7 @@ type Child = Node | string | number | null | undefined | false | readonly Child[
 
 type Handlers = { [K in keyof HTMLElementEventMap]?: (event: HTMLElementEventMap[K]) => void }
 export type Props = {
-  class?: string
+  class?: string | null
   on?: Handlers
   [attribute: string]: string | number | boolean | null | undefined | Handlers
 }

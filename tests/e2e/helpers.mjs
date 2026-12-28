@@ -21,9 +21,10 @@ export const playwright = (() => {
   throw new Error("These tests need Playwright on this machine. Relay itself doesn't.")
 })()
 
+/** The promise is kept, not its result, so tests that start together share one browser. */
 let browser
-export const chromium = async () => (browser ??= await playwright.chromium.launch())
-export const closeBrowser = async () => { await browser?.close(); browser = undefined }
+export const chromium = () => (browser ??= playwright.chromium.launch())
+export const closeBrowser = async () => { await (await browser)?.close(); browser = undefined }
 
 /** Steps that build on each other: once one fails, the rest are skipped instead of each waiting to time out. */
 export function steps(t) {
@@ -122,10 +123,15 @@ export async function importRecording(page, path) {
   await button(page, "Import").waitFor()
 }
 
+/** Nothing I clicked is still being saved. */
+export const settled = (page) => page.locator("body:not([aria-busy])").waitFor()
+
 /** What I'd do by hand: copy the message, and read it from the clipboard. */
-export async function copyMessage(page, label = /^Copy (message|again)$/) {
-  await page.getByRole("button", { name: label }).first().click()
-  await toast(page, "Copied")
+export async function copyMessage(page) {
+  const code = await page.locator(".sharing dd.time").innerText()
+  await page.getByRole("button", { name: /^Copy (message|again)$/ }).first().click()
+  await page.waitForFunction(async (id) => (await navigator.clipboard.readText()).includes(id), code)
+  await settled(page)
   return page.evaluate(() => navigator.clipboard.readText())
 }
 /** The identifiers Gemini is told to echo, read out of the message the way Gemini would. */

@@ -27,7 +27,7 @@ function row({ learner: l, lastCall, calls, openQuestions, iOwe, pastDue }: Lear
   const { state } = l.contactState
   return h("tr", null,
     h("th", { scope: "row" }, h("a", { href: `#/learner/${l.id}` }, l.alias), l.displayName && h("small", null, l.displayName)),
-    h("td", { class: "time" }, lastCall ? showDay(lastCall) : "–"), h("td", { class: "num" }, calls), h("td", { class: "num" }, openQuestions || "–"),
-    h("td", null, pastDue ? chip(`${pastDue} past due`, "warn") : iOwe || "–"),
-    h("td", null, state === "open" ? "–" : chip(CONTACT[state], state === "opt_out" ? "bad" : "warn")))
+    h("td", { class: "time", "data-label": "Last call" }, lastCall ? showDay(lastCall) : "–"), h("td", { class: "num", "data-label": "Calls" }, calls), h("td", { class: openQuestions ? "num" : "num blank", "data-label": "Open questions" }, openQuestions || "–"),
+    h("td", { class: iOwe ? null : "blank", "data-label": "You owe" }, pastDue ? chip(`${pastDue} past due`, "warn") : iOwe || "–"),
+    h("td", { class: state === "open" ? "blank" : null, "data-label": "Contact" }, state === "open" ? "–" : chip(CONTACT[state], state === "opt_out" ? "bad" : "warn")))
 }

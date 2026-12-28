@@ -2,7 +2,7 @@
 import type { ContactState, HypothesisKind, Learner, LearnerHypothesis, PromiseRecord, Question, StrategistPlan, TurnRef } from "../types"
 import { dismissedTopics, TOPIC_LABEL } from "../detect/topics"
 import { promiseStateNow } from "../state"
-import { showDateTime, showDay } from "../time"
+import { showDue, showDay } from "../time"
 import { outreachBlocked } from "../validate/strategy"
 import { topHypotheses } from "./hypotheses"
 import { inOrder, visibleQuestions, whenOf, type CallEvidence, type LearnerRecords } from "./merge"
@@ -91,7 +91,7 @@ const questionNote = (q: Question) => {
 
 function owed(p: PromiseRecord, now: number): BriefLine {
   const state = promiseStateNow(p, now)
-  const due = p.dueAt ? showDateTime(p.dueAt) : p.dueWords ? `"${p.dueWords}"` : null
+  const due = p.dueAt ? showDue(p.dueAt) : p.dueWords ? `"${p.dueWords}"` : null
   const note = state === "overdue" ? `Was due ${due}. Nothing shows it's done` : due ? `Due ${due}` : "No time was given"
   return { text: p.action, note, from: [p.source], tone: state === "overdue" ? "warn" : "plain" }
 }

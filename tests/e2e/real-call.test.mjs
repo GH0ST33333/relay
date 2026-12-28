@@ -48,7 +48,7 @@ test("a fresh call: import, copy, paste, repair, correct, plan, lock, back up, r
     message = await copyMessage(page)
     assert(message.startsWith("RELAY PACKET pkt_"))
     assert(!message.includes(PHONE) && !message.includes(".wav"))
-    assert.match(await bodyText(page), /Copied Mon/)
+    await button(page, "Copy again").waitFor()
   })
 
   await step("another call's answer is refused, and nothing changes", async () => {

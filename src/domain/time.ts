@@ -44,6 +44,9 @@ export function showDateTime(iso: string | null): string {
 }
 
 /** "Mon 28 Dec" */
+/** When something is due. A promise for a day has no hour, so none is shown: resolveDue() stores those as 23:59. */
+export const showDue = (iso: string) => (/T23:59/.test(iso) ? showDay(iso) : showDateTime(iso))
+
 export function showDay(iso: string): string {
   const p = istParts(Date.parse(iso))
   return `${WEEKDAYS[p.weekday]} ${p.day} ${MONTHS[p.month - 1]}`

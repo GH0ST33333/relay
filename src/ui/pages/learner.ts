@@ -4,7 +4,7 @@ import { isActive, topHypotheses } from "../../domain/learner/hypotheses"
 import { questionStatus } from "../../domain/learner/questions"
 import { whenOf } from "../../domain/learner/merge"
 import { promiseStateNow } from "../../domain/state"
-import { fromIst, showClock, showDateTime, showDay, toIstIso } from "../../domain/time"
+import { fromIst, showClock, showDateTime, showDay, showDue, toIstIso } from "../../domain/time"
 import { HYPOTHESIS_KINDS, type ContactStateKind, type LearnerHypothesis, type PromiseRecord, type TurnRef } from "../../domain/types"
 import { BACKUP_NOTE, planLearnerDeletion, runDeletion } from "../../services/deletion"
 import { dismissCue, learnerView, mergeQuestion, setContactState, setHypothesis, setPhone, setPromiseState, setQuestionStatus, updateLearner, type LearnerView } from "../../services/learners"
@@ -78,11 +78,11 @@ function questions(app: App, v: LearnerView): HTMLElement {
 
 function promises(app: App, v: LearnerView): HTMLElement {
   const now = app.ctx.nowMs()
-  const list = (title: string, items: readonly PromiseRecord[]) => (items.length ? h("div", null, h("h3", null, title), h("ul", { class: "cards" }, items.map((p) => {
+  const list = (title: string, items: readonly PromiseRecord[]) => (items.length ? h("div", { class: "fact" }, h("h3", null, title), h("ul", { class: "cards" }, items.map((p) => {
     const state = promiseStateNow(p, now)
     const set = (s: PromiseRecord["myState"]) => () => void app.act(async () => setPromiseState(app.ctx, v.learner.id, p.id, s))
     return h("li", { class: "card" }, h("p", { class: "card__meta" }, h("strong", null, p.action), chip(state === "overdue" ? "Past due" : p.basis === "request" && state !== "done" ? "They asked" : humanise(state), state === "done" ? "good" : state === "overdue" ? "warn" : "plain")),
-      h("p", { class: "quiet" }, p.completion ? p.completion.how === "me" ? "You marked it done." : ["They said it was done. ", p.completion.evidence && source(v, p.completion.evidence)] : p.dueAt ? `Due ${showDateTime(p.dueAt)}${state === "overdue" ? ". Nothing shows whether it was done." : ""}` : p.dueWords ? `"${p.dueWords}", no exact time` : "No time was given", " ", source(v, p.source)),
+      h("p", { class: "quiet" }, p.completion ? p.completion.how === "me" ? "You marked it done." : ["They said it was done. ", p.completion.evidence && source(v, p.completion.evidence)] : p.dueAt ? `Due ${showDue(p.dueAt)}${state === "overdue" ? ". Nothing shows whether it was done." : ""}` : p.dueWords ? `"${p.dueWords}", no exact time` : "No time was given", " ", source(v, p.source)),
       app.writable && h("div", { class: "actions" }, state !== "done" ? button("Done", set("done")) : null, state !== "cancelled" && state !== "done" ? button("Not needed", set("cancelled"), "quiet") : null, p.myState && button("Undo", set(null), "quiet")))
   }))) : null)
   const mine = v.records.promises.filter((p) => p.owner === "counsellor")
@@ -102,7 +102,7 @@ function hypotheses(app: App, v: LearnerView): HTMLElement {
   }
   const active = HYPOTHESIS_KINDS.map((kind) => ({ kind, list: topHypotheses(all, kind) })).filter((g) => g.list.length)
   const past = all.filter((x) => !isActive(x))
-  return section("Guesses about them", h("p", { class: "quiet" }, "They move only on what the learner says, or what you decide."), active.length ? active.map((g) => h("div", null, h("h3", null, KIND[g.kind]), h("ul", { class: "cards" }, g.list.map(card)))) : empty("None yet."),
+  return section("Guesses about them", h("p", { class: "quiet" }, "They move only on what the learner says, or what you decide."), active.length ? active.map((g) => h("div", { class: "fact" }, h("h3", null, KIND[g.kind]), h("ul", { class: "cards" }, g.list.map(card)))) : empty("None yet."),
     past.length > 0 && h("details", null, h("summary", null, `Contradicted or retired (${past.length})`), h("ul", { class: "cards" }, past.map(card))))
 }
 
@@ -110,7 +110,7 @@ function hypotheses(app: App, v: LearnerView): HTMLElement {
 
 function timeline(app: App, v: LearnerView): HTMLElement {
   const calls = [...v.allCalls].sort((a, b) => Date.parse(whenOf(b)) - Date.parse(whenOf(a)))
-  return section("Calls", h("ul", { class: "timeline" }, calls.map((c) => h("li", null, h("a", { href: `#/call/${c.id}`, class: "time" }, showDateTime(whenOf(c))), h("span", null, humanise(c.purposeOverride ?? c.purpose ?? "Not reviewed yet")), c.summary && h("span", { class: "row" }, scoreText(c.summary.A, "Counselling"), scoreText(c.summary.B, "Influence"), integrityChip(c.summary.integrity)), app.writable && nextStep(c)?.urgent && chip(nextStep(c)?.label ?? "", "warn")))))
+  return section("Calls", h("ul", { class: "timeline" }, calls.map((c) => h("li", null, h("a", { href: `#/call/${c.id}`, class: "time" }, showDateTime(whenOf(c))), h("span", null, humanise(c.purposeOverride ?? c.purpose ?? "Not reviewed yet")), c.summary && h("span", { class: "row" }, ([["Counselling", c.summary.A], ["Influence", c.summary.B]] as const).map(([label, score]) => score !== null && h("span", null, h("span", { class: "quiet" }, `${label} `), scoreText(score))), integrityChip(c.summary.integrity)), app.writable && nextStep(c)?.urgent && chip(nextStep(c)?.label ?? "", "warn")))))
 }
 
 function stall(v: LearnerView): HTMLElement | null {

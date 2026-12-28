@@ -139,6 +139,13 @@ export type Submitted =
   | { kind: "needs_more"; have: string; ask: string }
   | { kind: "accepted"; stage: ExchangeStage; report: ValidationReport; repair: string | null }
 
+/** The first part of a cut-off answer is already saved, so closing Relay in between loses nothing. */
+export function unfinished({ job, packet }: Pick<CallView, "job" | "packet">): Submitted | null {
+  if (!job?.parts.length || !packet || packet.usedAt) return null
+  const parsed = parseParts(job.parts, SHAPE[packet.stage])
+  return parsed.kind === "needs_more" ? { kind: "needs_more", have: parsed.have, ask: parsed.ask } : null
+}
+
 export function submitAnswer(ctx: Ctx, callId: string, text: string, model: string | null = null): Promise<Result<Submitted>> {
   return ctx.exclusive(async () => {
     if (tooLarge(text)) return ok({ kind: "rejected" as const, message: "That's over 2 MB, far longer than any answer. Nothing was read. Copy only Gemini's reply." })

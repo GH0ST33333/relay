@@ -7,10 +7,11 @@ import type { CallView } from "../../services/calls"
 import { copyText, saveFile } from "../../services/device"
 import { demoAnswer, sampleFor } from "../../services/demo"
 import { updateLearner } from "../../services/learners"
-import { markCopied, preparePacket, setAside, submitAnswer, type Submitted } from "../../services/review"
+import { saveSettings } from "../../services/settings"
+import { markCopied, preparePacket, setAside, submitAnswer, unfinished, type Submitted } from "../../services/review"
 import type { App } from "../app"
 import { h } from "../dom"
-import { button, plural } from "./common"
+import { button, field, plural } from "./common"
 
 export const KEEP_ACTIVITY = "Before you upload: in Gemini, turn Keep Activity off or use a temporary chat. With it on, Google says human reviewers may see chats and files, and reviewed ones can be kept for up to three years even if you delete them."
 const TOKEN = /\[(?:PHONE|EMAIL|LEARNER|OTHER_LEARNER|ID|ADDRESS)\]/g
@@ -25,7 +26,7 @@ export async function exchangePanel(app: App, v: CallView, stage: ExchangeStage)
   const packet = prepared.value
   const audio = NEEDS_AUDIO[stage]
   const fileName = v.call.source.fileName ?? "the recording"
-  const result = lastResult(app, v.call.id)
+  const result = lastResult(app, v.call.id) ?? (v.packet?.id === packet.id ? unfinished(v) : null)
 
   return h("section", { class: "exchange", "aria-label": PURPOSE_LINE[stage] },
     h("h2", null, PURPOSE_LINE[stage]),
@@ -95,16 +96,19 @@ async function copy(app: App, v: CallView, packet: Packet, asFile = false) {
 function pasteBox(app: App, v: CallView, packet: Packet, label: string): HTMLElement {
   const key = `paste:${v.call.id}`
   const box = h("textarea", { id: "answer", rows: 5, spellcheck: "false", value: String(app.view.get(key) ?? ""), on: { input: () => app.view.set(key, box.value) } })
+  const model = h("input", { type: "text", id: "model", value: v.settings.geminiModel, maxlength: 60, autocomplete: "off" })
   const check = () => app.act(async () => {
     if (!box.value.trim()) return { ok: false, message: "Paste Gemini's answer first." }
-    const result = await submitAnswer(app.ctx, v.call.id, box.value)
+    const used = model.value.trim()
+    if (used !== v.settings.geminiModel) await saveSettings(app.ctx, { geminiModel: used })
+    const result = await submitAnswer(app.ctx, v.call.id, box.value, used || null)
     if (!result.ok) return result
     setResult(app, v.call.id, result.value)
     if (result.value.kind !== "rejected") app.view.delete(key)
     if (result.value.kind === "accepted") app.view.delete(`stage:${v.call.id}`)
   }).then(() => showResult(lastResult(app, v.call.id)))
   const own = app.demo ? sampleFor(v.call.source.fileName) : null
-  return h("div", { class: "stack" }, h("label", { for: "answer" }, h("strong", null, label)), box, h("div", { class: "actions" }, button("Check answer", () => void check(), "main"),
+  return h("div", { class: "stack" }, h("label", { for: "answer" }, h("strong", null, label)), box, field("Gemini model (optional)", model, "As the Gemini app names it. Saved with the review, so you can compare models later."), h("div", { class: "actions" }, button("Check answer", () => void check(), "main"),
     own && button("Use the sample answer", () => { app.view.set(key, demoAnswer(packet, own)); box.value = demoAnswer(packet, own) })))
 }
 
@@ -116,17 +120,26 @@ function showResult(result: Submitted | undefined) {
 
 /** Green, amber or red, always in words (§6.2). */
 export function resultPanel(app: App, v: CallView, packet: Packet | null, result: Submitted): HTMLElement {
-  const copyNote = (label: string, text: string, what: "repair_copied" | "continuation_copied") => h("div", { class: "stack" }, h("pre", { class: "preview preview--short", tabindex: "0" }, text),
-    h("div", { class: "actions" }, button(label, () => void app.act(async () => { if (packet) await markCopied(app.ctx, packet.id, what); return copyText(text) }, "Copied. Paste it into the same Gemini chat."), "main")))
   if (result.kind === "rejected") return h("div", { class: "result result--bad", role: "alert" }, h("h3", null, "Not accepted"), h("p", null, result.message))
-  if (result.kind === "needs_more") return h("div", { class: "result result--warn", role: "status" }, h("h3", null, "The answer was cut off"), h("p", null, `${result.have}. Nothing is lost. Send this in the same Gemini chat, then paste the next part above.`), copyNote("Copy message", result.ask, "continuation_copied"))
+  if (result.kind === "needs_more") return h("div", { class: "result result--warn", role: "status" }, h("h3", null, "The answer was cut off"), h("p", null, `${result.have}. Nothing is lost. Send this in the same Gemini chat, then paste the next part above.`), sameChat(app, packet, "Copy message", result.ask, "continuation_copied"))
   const { report } = result
   const n = report.fixes.length + report.rejections.length
   return h("div", { class: `result result--${n ? "warn" : "good"}`, role: "status" },
     h("div", { class: "heading" }, h("h3", null, n ? `Accepted with ${plural(n, "fix", "fixes")}` : "Accepted"), button("Dismiss", () => { setResult(app, v.call.id, undefined); void app.render() }, "quiet")),
     n > 0 && h("details", null, h("summary", null, "What was changed or thrown out"), reportLists(report)),
-    result.repair && h("div", { class: "stack" }, h("p", null, "Gemini can try again on what was thrown out. This is optional: everything else is already saved."), copyNote("Copy repair message", result.repair, "repair_copied"), v.packet && pasteBox(app, v, v.packet, "Paste the repaired part here")),
+    repairOffer(app, v, result.stage, result.repair),
     h("p", { class: "hint" }, "Delete this chat in Gemini if you don't want it in your Gemini history."))
+}
+
+/** A message for the chat that's already open, with what it says. */
+const sameChat = (app: App, packet: Packet | null, label: string, text: string, what: "repair_copied" | "continuation_copied") => h("div", { class: "stack" }, h("pre", { class: "preview preview--short", tabindex: "0" }, text),
+  h("div", { class: "actions" }, button(label, () => void app.act(async () => { if (packet) await markCopied(app.ctx, packet.id, what); return copyText(text) }, "Copied. Paste it into the same Gemini chat."), "main")))
+
+/** One more try for what was thrown out, while that message is still the current one and there are tries left (§6.2). */
+export function repairOffer(app: App, v: CallView, stage: ExchangeStage, message: string | null): HTMLElement | null {
+  const p = v.packet
+  if (!message || !app.writable || !p?.usedAt || p.stage !== stage || p.repairsUsed >= v.settings.repairRounds) return null
+  return h("div", { class: "stack" }, h("p", null, "Gemini can try again on what was thrown out. This is optional: everything else is already saved."), sameChat(app, p, "Copy repair message", message, "repair_copied"), pasteBox(app, v, p, "Paste the repaired part here"))
 }
 
 export function reportLists(report: Pick<ValidationReport, "fixes" | "rejections">): HTMLElement {

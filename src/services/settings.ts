@@ -16,7 +16,7 @@ export const tick = (at: string): ConsentTick[] => CONSENTS.map((c) => ({ ...c, 
 export function defaultSettings(now: string, more: Partial<Settings> = {}): Settings {
   return {
     id: "app", autoLockMinutes: 15, repairRounds: 1, trustConfidentSpeakers: false, showCallScore: true, defaultMode: "review", memoryBudgetWords: DEFAULT_BUDGET_WORDS, activeRubric: "",
-    consent: [], browserProfile: "", origin: "", lastBackupAt: null, createdAt: now, updatedAt: now, schemaVersion: SCHEMA_VERSION, ...more,
+    consent: [], browserProfile: "", origin: "", lastBackupAt: null, geminiModel: "", createdAt: now, updatedAt: now, schemaVersion: SCHEMA_VERSION, ...more,
   }
 }
 
