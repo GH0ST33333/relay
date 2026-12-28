@@ -56,7 +56,7 @@ Speeds are from a cloud Linux machine, not the MacBook.
 - **No real Gemini reply has gone through Relay yet.** Every answer so far was written by hand in Gemini's format.
 - **The length of Gemini's message box is unknown.** The Review message is 31,561 characters. If the end gets cut off, "Save as a file" works for messages that go with a recording. A text-only review or strategy for a 10-minute call can be longer still, and has no such way out yet.
 - **Not tried on a Mac.** Tested in Chromium on Linux. The server, the start file and the separate Chrome profile are written for macOS but haven't run there.
-- **File names from Smartflo are a guess.** Relay looks for a 10-digit number and a date or time. Anything it misses can be typed in at import.
+- **File names from Smartflo are a guess.** Relay looks for a 10-digit number and a date or time. What it misses can be filled in by hand: the time and the learner at import, the number on the learner's page.
 - **Gemini's times are whole seconds**, so pauses and interruptions are approximate and replies under 0.3 seconds aren't counted.
 - **One call at a time.** The batch screen is Phase 2.
 - **Meetings, outcomes, playbook, practice, baseline:** the records exist, the screens don't. So a strategy's memory has only this learner's earlier calls, similar calls and my lessons.
