@@ -30,8 +30,8 @@ const VAGUE = "salary\\s+ke\\s+baad|next\\s+week|agle?\\s+hafte|agla\\s+hafta|ag
 export const TIME_WORDS = pattern(`${CLOCK}|${TODAY}|${TOMORROW}|${KAL}|${PARSO}|${PART}|${alt(WEEKDAYS)}|${VAGUE}`)
 
 const CALENDAR = pattern([
-  `(\\d{1,2})(?:st|nd|rd|th)?\\s+(${alt(MONTHS)})(?:\\s*,?\\s*(\\d{4}))?`,
-  `(${alt(MONTHS)})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?!\\s*(?:%|lakh|hazaar|k|baje))(?:\\s*,?\\s*(\\d{4}))?`,
+  `(\\d{1,2})(?:st|nd|rd|th)?\\s+(${alt(MONTHS)})(?:\\s*,?\\s*(\\d{4})(?!-\\d))?`,
+  `(${alt(MONTHS)})\\s+(\\d{1,2})(?:st|nd|rd|th)?(?!\\s*(?:%|lakh|hazaar|k|baje))(?:\\s*,?\\s*(\\d{4})(?!-\\d))?`,
   "(\\d{4})-(\\d{2})-(\\d{2})",
   "(\\d{1,2})[/.](\\d{1,2})[/.](\\d{2,4})",
   "(\\d{1,2})\\s*(?:tareekh|tarikh|तारीख)",

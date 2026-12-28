@@ -50,7 +50,8 @@ export const JOB_TABLE: Table<JobState, JobEvent> = {
   packet_ready: { copy: "waiting_for_answer", build_packet: "packet_ready", ...anywhere },
   waiting_for_answer: { answer: "answer_received", copy: "waiting_for_answer", build_packet: "packet_ready", ...anywhere },
   answer_received: { validate: "validating", answer: "answer_received", ...anywhere },
-  validating: { accept: "done", next_exchange: "packet_ready", ask_repair: "waiting_for_answer", ...anywhere },
+  // `next_exchange`: the transcript is in, and the review message is still to be built.
+  validating: { accept: "done", next_exchange: "queued", ask_repair: "waiting_for_answer", ...anywhere },
   failed: { retry: "queued", skip: "skipped" },
   // Leaving a pause goes through resumeJob(), which returns to the exact earlier state.
   paused: { skip: "skipped" },

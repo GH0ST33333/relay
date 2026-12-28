@@ -1,0 +1,263 @@
+import "fake-indexeddb/auto"
+import { describe, test } from "node:test"
+import assert from "node:assert/strict"
+import { deepCopy, PHONE, PHONE_2 } from "./helpers"
+import { sample } from "./pipeline"
+import { confirmSpeakers, editTurn, importRecording } from "../../src/services/calls"
+import { finishPending, markCopied, preparePacket, purgeExpired, setAside, submitAnswer, wrongRecording } from "../../src/services/review"
+import { learnerView, newLearner, setContactState } from "../../src/services/learners"
+import { runDeletion } from "../../src/services/deletion"
+import { put } from "../../src/infra/db"
+import type { Job, Packet } from "../../src/domain/types"
+import { add, answerTo, ctxOf, exchange, freshBrowser, good, opened, PASS, recording, reviewed, rows, view } from "./session"
+
+freshBrowser()
+
+describe("one exchange (§6.1, §6.2)", () => {
+  test("asking twice gives the same message, even at the same moment", async () => {
+    const { ctx } = await opened()
+    const id = await add(ctx, sample("F01"))
+    const [a, b] = await Promise.all([preparePacket(ctx, id, "review"), preparePacket(ctx, id, "review")])
+    assert.equal(good(a).id, good(b).id)
+    assert.equal((await ctx.db.all<Packet>("packets")).length, 1)
+  })
+  test("the message has no file name, no learner name and no number in it", async () => {
+    const { ctx } = await opened()
+    const l = await newLearner(ctx, { displayName: "Asha Verma", phone: PHONE })
+    await ctx.write([put("learners", l)])
+    const s = sample("F01")
+    const id = good(await importRecording(ctx, recording(s, `Asha_${PHONE}.mp3`), { learnerId: l.id })).callId
+    const text = good(await preparePacket(ctx, id, "review")).text ?? ""
+    for (const secret of ["Asha", "Verma", PHONE, ".mp3"]) assert(!text.includes(secret), secret)
+  })
+  test("review: from paste to saved review, all at once", async () => {
+    const { ctx } = await opened()
+    const id = await reviewed(ctx, "F02")
+    const v = await view(ctx, id)
+    assert.deepEqual([v.call.status, v.job?.state, v.review?.status, v.transcript?.turns.length], ["needs_speaker_check", "done", "accepted", 31])
+    good(await confirmSpeakers(ctx, id))
+    const after = await view(ctx, id)
+    assert.equal(after.call.status, "reviewed")
+    assert.deepEqual([after.call.summary?.A, after.call.summary?.callScore, after.call.purpose], [91.75, 91, "full_counselling"])
+    assert.equal((await ctx.db.all("audit")).length, 1)
+  })
+  test("F12: B's answer, an old answer, and nonsense are all refused, and nothing changes", async () => {
+    const { vault, ctx } = await opened()
+    const a = await add(ctx, sample("F12a"))
+    const b = await add(ctx, sample("F12b"))
+    const pb = good(await preparePacket(ctx, b, "review"))
+    good(await markCopied(ctx, pb.id, "packet_copied"))
+    await setAside(ctx, b)
+    const pa = good(await preparePacket(ctx, a, "review"))
+    good(await markCopied(ctx, pa.id, "packet_copied"))
+    const before = await rows(vault)
+    const said = async (text: string) => {
+      const r = good(await submitAnswer(ctx, a, text))
+      return r.kind === "rejected" ? r.message : r.kind
+    }
+    assert.match(await said(answerTo(pb, sample("F12b"))), /This is the answer for .*17 Dec.*, not this call/)
+    assert.match(await said(answerTo({ ...pa, id: "pkt_unknown" }, sample("F12a"))), /for a different message/)
+    assert.match(await said("Sorry, I can't process audio."), /no JSON answer/)
+    assert.match(await said(answerTo({ ...pa, sourceRevision: 3 }, sample("F12a"))), /earlier version of the transcript/)
+    assert.deepEqual(await rows(vault), before)
+    assert.equal(good(await submitAnswer(ctx, a, answerTo(pa, sample("F12a")))).kind, "accepted")
+  })
+  test("only one call waits for an answer at a time; setting one aside keeps its place", async () => {
+    const { ctx } = await opened()
+    const [a, b] = [await add(ctx, sample("F12a")), await add(ctx, sample("F12b"))]
+    const pa = good(await preparePacket(ctx, a, "review"))
+    good(await markCopied(ctx, pa.id, "packet_copied"))
+    const pb = good(await preparePacket(ctx, b, "review"))
+    const busy = await markCopied(ctx, pb.id, "packet_copied")
+    assert.equal(busy.ok ? "" : busy.code, "busy")
+    good(await setAside(ctx, a))
+    good(await markCopied(ctx, pb.id, "packet_copied"))
+    assert.equal((await view(ctx, a)).job?.pausedFrom, "waiting_for_answer")
+    assert.equal(good(await submitAnswer(ctx, b, answerTo(pb, sample("F12b")))).kind, "accepted")
+    assert.equal(good(await submitAnswer(ctx, a, answerTo(pa, sample("F12a")))).kind, "accepted", "the set-aside answer still fits")
+  })
+  test("an answer in two parts survives a reload between them", async () => {
+    const { vault, ctx, b } = await opened()
+    const id = await add(ctx, sample("F02"))
+    const p = good(await preparePacket(ctx, id, "review"))
+    good(await markCopied(ctx, p.id, "packet_copied"))
+    const text = answerTo(p, sample("F02"))
+    const cut = text.indexOf('"g": "g20"')
+    const first = good(await submitAnswer(ctx, id, text.slice(0, cut)))
+    assert(first.kind === "needs_more" && /turn g20/.test(first.ask))
+    vault.lock("manual")
+    const again = await opened(b)
+    const start = text.lastIndexOf("{", cut)
+    assert.equal(good(await submitAnswer(again.ctx, id, text.slice(start))).kind, "accepted")
+    assert.equal((await view(again.ctx, id)).transcript?.turns.length, 31)
+  })
+  test("an answer pasted just before the browser closed is checked at the next unlock", async () => {
+    const { ctx } = await opened()
+    const id = await add(ctx, sample("F02"))
+    const p = good(await preparePacket(ctx, id, "review"))
+    good(await markCopied(ctx, p.id, "packet_copied"))
+    const [job] = await ctx.db.by<"jobs", Job>("jobs", "callId", id)
+    await ctx.write([put("jobs", { ...job!, state: "answer_received", parts: [answerTo(p, sample("F02"))] })])
+    assert.equal(await finishPending(ctx), 1)
+    assert.equal((await view(ctx, id)).review?.computed.A.score, 91.75)
+    assert.equal(await finishPending(ctx), 0)
+  })
+  test("transcribe first: check the speakers, then a text review with details hidden and quotes matched to the originals", async () => {
+    const { ctx } = await opened()
+    const s = deepCopy(sample("F07"))
+    s.turns[7] = ["L", "01:15", "01:24", `Sir, main Asha, ${PHONE}. Mujhe coding seekhni hai, isliye BCA karna hai.`]
+    s.review.learner.motive = ["Wants to learn coding", ["g8|Asha, "], "high"]
+    const l = await newLearner(ctx, { displayName: "Asha" })
+    await ctx.write([put("learners", l)])
+    const id = await add(ctx, s, { learnerId: l.id })
+    assert.equal((await exchange(ctx, id, s, "transcribe")).kind, "accepted")
+    assert.equal((await view(ctx, id)).call.status, "needs_speaker_check")
+    const early = await preparePacket(ctx, id, "review_text")
+    assert.equal(early.ok ? "" : early.code, "speakers")
+    good(await confirmSpeakers(ctx, id))
+    assert.equal((await view(ctx, id)).call.status, "awaiting_review")
+    const p = good(await preparePacket(ctx, id, "review_text"))
+    assert(p.text?.includes("main [LEARNER], [PHONE]. Mujhe coding") && !p.text.includes("Asha") && !p.text.includes(PHONE))
+    good(await markCopied(ctx, p.id, "packet_copied"))
+    // Gemini can only quote what it was shown.
+    const shown = answerTo(p, s).replaceAll(`main Asha, ${PHONE}`, "main [LEARNER], [PHONE]").replaceAll('"Asha, "', '"main [LEARNER], [PHONE]"')
+    assert.equal(good(await submitAnswer(ctx, id, shown)).kind, "accepted")
+    const v = await view(ctx, id)
+    assert.equal(v.call.status, "reviewed")
+    assert.equal(v.review?.learnerSnapshot.primaryMotive?.evidence[0]?.quote, `main Asha, ${PHONE}`)
+  })
+  test("a correction made after copying makes that message's answer out of date", async () => {
+    const { ctx } = await opened()
+    const s = sample("F07")
+    const id = await add(ctx, s)
+    await exchange(ctx, id, s, "transcribe")
+    good(await confirmSpeakers(ctx, id))
+    const p = good(await preparePacket(ctx, id, "review_text"))
+    good(await markCopied(ctx, p.id, "packet_copied"))
+    good(await editTurn(ctx, id, "t001", { text: "Namaste, Kshitij College Vidya se." }))
+    const r = good(await submitAnswer(ctx, id, answerTo(p, s)))
+    assert.match(r.kind === "rejected" ? r.message : "", /corrected the transcript after copying/)
+    const next = good(await preparePacket(ctx, id, "review_text"))
+    assert.notEqual(next.id, p.id)
+    assert.equal(next.sourceRevision, 2)
+  })
+  test("a fabricated quote: accepted with fixes, a repair message, and one repair that puts it right", async () => {
+    const { ctx } = await opened()
+    const s = deepCopy(sample("F02"))
+    s.review.ratings["A.discovery"] = { r: 4, why: "x", ev: ["g3|aapka budget kitna hai"] }
+    const id = await add(ctx, s)
+    const r = await exchange(ctx, id, s)
+    assert(r.kind === "accepted" && r.repair)
+    assert.match(r.repair, /g3 says "Sabse pehle/)
+    assert.equal((await view(ctx, id)).review?.ratings.find((x) => x.criterionId === "A.discovery")?.status, "unknown")
+    const { packet } = await view(ctx, id)
+    const fix = { packetId: packet?.id, callId: id, step: "review", ratings: [{ criterionId: "A.discovery", status: "rated", rating: 3, landed: null, reason: "Asked why.", evidence: [{ g: "g3", quote: "MBA abhi kyun karna hai?" }], responseEvidence: [], betterLine: null, confidence: "high" }] }
+    const wrong = good(await submitAnswer(ctx, id, JSON.stringify({ ...fix, packetId: "pkt_other" })))
+    assert.equal(wrong.kind, "rejected")
+    const before = (await view(ctx, id)).review
+    const done = good(await submitAnswer(ctx, id, JSON.stringify(fix)))
+    assert.equal(done.kind, "accepted")
+    const after = (await view(ctx, id)).review
+    assert.equal(after?.ratings.find((x) => x.criterionId === "A.discovery")?.rating, 3)
+    assert.deepEqual(after?.moments, before?.moments)
+    assert.match(((await submitAnswer(ctx, id, JSON.stringify(fix))) as { value: { message: string } }).value.message, /already has an accepted answer and its repair/)
+  })
+  test("a broken second answer leaves the good review alone", async () => {
+    const { ctx } = await opened()
+    const id = await reviewed(ctx, "F02")
+    good(await confirmSpeakers(ctx, id))
+    const before = await view(ctx, id)
+    const p = good(await preparePacket(ctx, id, "review"))
+    good(await markCopied(ctx, p.id, "packet_copied"))
+    const broken = JSON.stringify({ packetId: p.id, callId: id, step: "review_with_transcript", sourceRevision: 0, transcript: { turns: [] }, review: {} })
+    assert.equal(good(await submitAnswer(ctx, id, broken)).kind, "rejected")
+    const after = await view(ctx, id)
+    assert.deepEqual([after.review, after.transcript, after.call.status], [before.review, before.transcript, "reviewed"])
+  })
+  test("wrong recording: one click undoes it, and an earlier review comes back", async () => {
+    const { ctx } = await opened()
+    const id = await reviewed(ctx, "F02")
+    good(await confirmSpeakers(ctx, id))
+    const first = await view(ctx, id)
+    const p = good(await preparePacket(ctx, id, "review"))
+    good(await markCopied(ctx, p.id, "packet_copied"))
+    good(await submitAnswer(ctx, id, answerTo(p, sample("F01"))))
+    assert.notEqual((await view(ctx, id)).review?.id, first.review?.id)
+    assert.match((await view(ctx, id)).review?.validation.fixes.map((f) => f.detail).join() ?? "", /don't match this call's earlier transcript/)
+    assert.equal(good(await wrongRecording(ctx, id)).restored, true)
+    const back = await view(ctx, id)
+    assert.deepEqual([back.review?.id, back.call.status, back.review?.computed.A.score], [first.review?.id, "reviewed", 91.75])
+    assert.equal(good(await wrongRecording(ctx, id)).restored, false)
+    const empty = await view(ctx, id)
+    assert.deepEqual([empty.review, empty.transcript, empty.call.status], [null, null, "awaiting_review"])
+  })
+  test("message texts and pasted answers are dropped after 7 days; the hash stays", async () => {
+    const { vault, ctx, b } = await opened()
+    const id = await reviewed(ctx, "F02")
+    assert.equal(await purgeExpired(ctx), 0)
+    b.clock.advance(8 * 86_400_000)
+    await assert.rejects(ctx.write([put("lessons", { id: "les_x" })]), /The vault is locked/)
+    good(await vault.unlock(PASS))
+    assert.equal(await purgeExpired(ctxOf(vault)), 2)
+    const v = await view(ctxOf(vault), id)
+    assert.deepEqual([v.packet?.text, v.packet?.textHash.length, v.job?.parts], [null, 64, []])
+  })
+})
+
+describe("strategy (§6.3.3, F8)", () => {
+  test("saved beside the review; a bad one never touches it; a contact state blocks its lines", async () => {
+    const { ctx } = await opened()
+    const l = await newLearner(ctx)
+    await ctx.write([put("learners", l)])
+    const id = await reviewed(ctx, "F01", { learnerId: l.id })
+    const before = (await view(ctx, id)).review
+    const p = good(await preparePacket(ctx, id, "strategy"))
+    good(await markCopied(ctx, p.id, "packet_copied"))
+    assert.equal(good(await submitAnswer(ctx, id, JSON.stringify({ packetId: p.id, callId: id, step: "strategist", read: {} }))).kind, "rejected")
+    assert.deepEqual((await view(ctx, id)).review, before)
+    assert.equal(good(await submitAnswer(ctx, id, answerTo(p, sample("F01")))).kind, "accepted")
+    assert.match((await view(ctx, id)).plan?.nextCall.opener ?? "", /exam dates/)
+    assert.equal((await learnerView(ctx, l.id))?.brief.ask?.text, "Aapki shift ka roster kitne din pehle aata hai?")
+
+    good(await setContactState(ctx, l.id, { state: "opt_out", channel: null, source: "me", resumeAt: null }))
+    const blocked = await learnerView(ctx, l.id)
+    assert(blocked?.brief.blocked)
+    assert.equal(blocked?.brief.ask, null)
+    const stop = good(await preparePacket(ctx, id, "strategy"))
+    assert.match(stop.text ?? "", /STOP MODE/)
+    good(await markCopied(ctx, stop.id, "packet_copied"))
+    good(await submitAnswer(ctx, id, answerTo(stop, sample("F01"))))
+    assert.equal((await view(ctx, id)).plan?.nextCall.opener, null)
+  })
+  test("changing the contact state after copying replaces the message", async () => {
+    const { ctx } = await opened()
+    const l = await newLearner(ctx)
+    await ctx.write([put("learners", l)])
+    const id = await reviewed(ctx, "F01", { learnerId: l.id })
+    const p = good(await preparePacket(ctx, id, "strategy"))
+    good(await markCopied(ctx, p.id, "packet_copied"))
+    good(await setContactState(ctx, l.id, { state: "opt_out", channel: null, source: "me", resumeAt: null }))
+    assert.notEqual(good(await preparePacket(ctx, id, "strategy")).id, p.id)
+  })
+  test("similar calls go into strategy packets with the other learner hidden, never into reviews; deleting that learner clears them", async () => {
+    const { ctx } = await opened()
+    const [mine, theirs] = [await newLearner(ctx), { ...(await newLearner(ctx, { displayName: "Sunita Rao" })), alias: "R-002" }]
+    await ctx.write([put("learners", mine), put("learners", theirs)])
+    const s = deepCopy(sample("F02"))
+    s.turns[27] = ["L", "06:33", "06:46", `Main Sunita, ${PHONE_2}. Sunday ko wife se baat karke Monday 7 baje aapko call karunga.`]
+    s.review.ratings["B.learner_voiced_plan"] = { r: 4, why: "x", ev: ["g27"], resp: ["g28|Monday 7 baje aapko call karunga"], landed: true }
+    const other = await add(ctx, s, { learnerId: theirs.id })
+    await exchange(ctx, other, s)
+    const id = await reviewed(ctx, "F01", { learnerId: mine.id })
+    const p = good(await preparePacket(ctx, id, "strategy"))
+    assert(p.memorySnapshotIds.includes(other))
+    assert.match(p.text ?? "", /REFERENCE W1/)
+    assert(p.text?.includes("[OTHER_LEARNER]") && !p.text.includes("Sunita") && !p.text.includes(PHONE_2))
+    assert.doesNotMatch(good(await preparePacket(ctx, id, "review")).text ?? "", /REFERENCE/)
+    const again = good(await preparePacket(ctx, id, "strategy"))
+    good(await runDeletion(ctx, { kind: "learner", id: theirs.id }))
+    const cleared = await ctx.db.get<Packet>("packets", again.id)
+    assert.deepEqual([cleared?.text, cleared?.memorySnapshotIds.includes(other)], [null, false])
+    assert.doesNotMatch(good(await preparePacket(ctx, id, "strategy")).text ?? "", /REFERENCE/)
+  })
+})

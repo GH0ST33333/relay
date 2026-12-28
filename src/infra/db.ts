@@ -289,13 +289,9 @@ export class VaultDb {
     const rows = await Promise.all(
       Array.from({ length: manifest.chunks }, (_, i) => request(store.get(`${manifest.id}.${i}`)) as Promise<Row | undefined>),
     )
-    const parts = await Promise.all(
-      rows.map((row, i) => {
-        if (!row) throw new Error(`Part ${i + 1} of the recording is missing`)
-        return openBytes(this.keys.dek, "audio", row.id, row, i)
-      }),
-    )
-    return new Blob(parts, { type: manifest.mime })
+    const whole = rows.filter((row): row is Row => row !== undefined)
+    if (whole.length < rows.length) throw new Error(`Part ${rows.findIndex((row) => !row) + 1} of the recording is missing`)
+    return new Blob(await Promise.all(whole.map((row, i) => openBytes(this.keys.dek, "audio", row.id, row, i))), { type: manifest.mime })
   }
 }
 

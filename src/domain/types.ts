@@ -543,8 +543,10 @@ export type StrategistPlan = Stamped & {
   packetId: string
   transcriptRevision: number
   validation: ValidationReport
-  /** added: the text it was built on has changed, so its advice is withdrawn until redone (§7.5). */
+  /** added: a line it relies on has changed, so its advice is withdrawn until redone (§7.5). */
   stale: boolean
+  /** added: fingerprint of each line it relies on, so undoing a correction brings the advice back. */
+  judged: Record<string, string>
   model: string | null
 }
 
@@ -696,7 +698,8 @@ export type Packet = Stamped & {
   sourceRevision: number
   promptVersion: string
   rubricVersion: string
-  schemaVersion: string
+  /** Version of the answer format this message asked for (§3.3 calls it schemaVersion, which every record already has). */
+  answerFormat: string
   /** Kept 7 days, then dropped. The hash stays. */
   text: string | null
   textHash: string
@@ -707,6 +710,8 @@ export type Packet = Stamped & {
   /** What redaction hid, per turn. Never leaves this vault. */
   tokens: RedactionToken[]
   copiedAt: string | null
+  /** Set when its answer was accepted. After that, only a repair may use it. */
+  usedAt: string | null
   repairsUsed: number
 }
 
@@ -732,6 +737,7 @@ export type Finding = Stamped & {
 
 export type Waveform = Stamped & { id: string; callId: string; points: number[]; durationSec: number }
 
+/** Written once per recording I choose to keep; the sound itself is in separate pieces. */
 export type AudioManifest = Stamped & {
   id: string
   callId: string

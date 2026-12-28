@@ -115,17 +115,21 @@ export async function createVaultKeys(
     wrappedDEK: await wrap(dek, kek, meta.vaultId, "dek"),
     wrappedIndexKey: await wrap(indexKey, kek, meta.vaultId, "index"),
   }
-  return { header, keys: await openVaultKeys(header, passphrase) }
+  return { header, keys: await unwrapBoth(header, kek) }
 }
 
-/** Throws on a wrong passphrase or a damaged header. The two can't be told apart, on purpose. */
-export async function openVaultKeys(header: VaultHeader, passphrase: string): Promise<VaultKeys> {
-  const kek = await deriveKek(passphrase, fromBase64(header.salt), header.iterations)
+/** The everyday copies: non-extractable, so nothing running in the page can read the raw keys out. */
+async function unwrapBoth(header: VaultHeader, kek: CryptoKey): Promise<VaultKeys> {
   const [dek, indexKey] = await Promise.all([
     unwrap(header.wrappedDEK, kek, header.vaultId, "dek", false),
     unwrap(header.wrappedIndexKey, kek, header.vaultId, "index", false),
   ])
   return { dek, indexKey }
+}
+
+/** Throws on a wrong passphrase or a damaged header. The two can't be told apart, on purpose. */
+export async function openVaultKeys(header: VaultHeader, passphrase: string): Promise<VaultKeys> {
+  return unwrapBoth(header, await deriveKek(passphrase, fromBase64(header.salt), header.iterations))
 }
 
 /**

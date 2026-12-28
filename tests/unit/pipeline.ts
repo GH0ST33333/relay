@@ -94,7 +94,7 @@ export function callRecord(id: string, startedAt: string, more: Partial<Call> = 
 
 export function planRecord(s: Sample, r: Run, contact: ContactState = OPEN): StrategistPlan {
   const { plan, report } = strategy(s, r, contact)
-  return { ...plan, id: `pln_${s.id}`, callId: r.review.callId, learnerId: "lrn_1", promptVersion: "strategist.v3", packetId: "pkt_s", transcriptRevision: r.transcript.revision, validation: report.toReport(null), stale: false, model: null, createdAt: s.call.startedAt, updatedAt: s.call.startedAt, schemaVersion: SCHEMA_VERSION }
+  return { ...plan, id: `pln_${s.id}`, callId: r.review.callId, learnerId: "lrn_1", promptVersion: "strategist.v3", packetId: "pkt_s", transcriptRevision: r.transcript.revision, validation: report.toReport(null), stale: false, judged: {}, model: null, createdAt: s.call.startedAt, updatedAt: s.call.startedAt, schemaVersion: SCHEMA_VERSION }
 }
 
 export const evidenceOf = (s: Sample, r: Run = run(s), withPlan = Boolean(s.strategy)): CallEvidence => ({ call: callRecord(r.review.callId, s.call.startedAt, { durationSec: s.call.durationSec }), review: r.review, transcript: r.transcript, plan: withPlan ? planRecord(s, r) : null })
